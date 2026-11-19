@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'screens/home_screen.dart';
+import 'ui/aurora_background.dart';
+import 'ui/finanzas_palette.dart';
 
 void main() {
   // sqflite funciona de forma nativa en Android/iOS/macOS, pero Windows y
@@ -26,60 +28,68 @@ class FinanzasApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
-        primaryColor: const Color(0xFF31D9D0),
+        fontFamily: 'Roboto',
+        primaryColor: FinanzasPalette.cyan,
         colorScheme: const ColorScheme.dark(
-          primary: Color(0xFF31D9D0),
-          secondary: Color(0xFF42D392),
-          surface: Color(0xFF141F26),
-          error: Color(0xFFFF8F87),
+          primary: FinanzasPalette.cyan,
+          secondary: FinanzasPalette.violet,
+          surface: FinanzasPalette.surfaceStrong,
+          error: FinanzasPalette.expense,
         ),
-        scaffoldBackgroundColor: const Color(0xFF0B1014),
+        scaffoldBackgroundColor: Colors.transparent,
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF0B1014),
-          foregroundColor: Color(0xFFF2FFFC),
+          backgroundColor: Colors.transparent,
+          foregroundColor: FinanzasPalette.text,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
         ),
         navigationBarTheme: const NavigationBarThemeData(
-          backgroundColor: Color(0xFF101A20),
-          indicatorColor: Color(0x2631D9D0),
+          backgroundColor: Color(0xCC0A1218),
+          indicatorColor: Color(0x2600FFFF),
           labelTextStyle: WidgetStatePropertyAll(
-            TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: FinanzasPalette.textMuted,
+            ),
           ),
           iconTheme: WidgetStatePropertyAll(
-            IconThemeData(color: Color(0xFF9CAEB0)),
+            IconThemeData(color: FinanzasPalette.textMuted),
           ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF141F26),
-          hintStyle: const TextStyle(color: Color(0xFF8EA2A5)),
-          labelStyle: const TextStyle(color: Color(0xFF8EA2A5)),
+          fillColor: FinanzasPalette.surfaceStrong,
+          hintStyle: const TextStyle(color: FinanzasPalette.textMuted),
+          labelStyle: const TextStyle(color: FinanzasPalette.textMuted),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide.none,
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: FinanzasPalette.divider),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF22333A)),
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: FinanzasPalette.divider),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: Color(0xFF31D9D0), width: 1.4),
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(
+              color: FinanzasPalette.cyan,
+              width: 1.4,
+            ),
           ),
         ),
         dialogTheme: const DialogThemeData(
-          backgroundColor: Color(0xFF18242B),
+          backgroundColor: FinanzasPalette.surfaceStrong,
           titleTextStyle: TextStyle(
-            color: Color(0xFFF2FFFC),
+            color: FinanzasPalette.text,
             fontSize: 20,
             fontWeight: FontWeight.w700,
           ),
-          contentTextStyle: TextStyle(color: Color(0xFFC0CFD0)),
+          contentTextStyle: TextStyle(color: FinanzasPalette.textMuted),
         ),
         bottomSheetTheme: const BottomSheetThemeData(
-          backgroundColor: Color(0xFF141F26),
+          backgroundColor: FinanzasPalette.surfaceStrong,
           surfaceTintColor: Colors.transparent,
         ),
         useMaterial3: true,
@@ -93,7 +103,7 @@ class FinanzasApp extends StatelessWidget {
             // widgets still use hierarchy, but no screen falls back to tiny text.
             textScaler: mediaQuery.textScaler.clamp(minScaleFactor: 1.25),
           ),
-          child: child ?? const SizedBox.shrink(),
+          child: AuroraBackground(child: child ?? const SizedBox.shrink()),
         );
       },
     );
