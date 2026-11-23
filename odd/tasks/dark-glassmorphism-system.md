@@ -29,9 +29,9 @@ S10. Existing debug-only demo-data controls, their confirmation behavior, and th
 ## Tasks
 
 - T1 · S1-S4, S9 · inline · COMPLETE · RED: missing GlassSurface import; GREEN: `flutter test test/glass_surface_test.dart`; commit pending.
-- T2 · S5-S8, S10 · inline · PENDING · Migrate HomeScreen and its data-driven charts while preserving the unstaged demo-data behavior.
-- T3 · S1-S4, S9 · inline · PENDING · Migrate transaction form/detail and category/savings routes to the shared system.
-- T4 · S1-S10 · inline · PENDING · Run focused widget checks, full suite, static analysis, visual narrow-layout verification, and record results.
+- T2 · S5-S8, S10 · inline · COMPLETE · RED exception: visual composition has no deterministic pre-existing widget test; GREEN: `flutter test test/glass_surface_test.dart`, `flutter test`, and `dart analyze lib test` all pass. HomeScreen now follows the supplied dashboard reference while preserving the existing data behavior.
+- T3 · S1-S4, S9 · inline · COMPLETE · RED exception: shared visual composition has no deterministic pre-existing widget test; GREEN: `dart analyze lib test` and the full Flutter suite pass. Transaction creation, transaction detail, categories, and savings goals now use the shared palette, transparent scaffolds, focal glass surfaces, and gradient actions without changing their flows.
+- T4 · S1-S10 · inline · PARTIAL · `flutter test test/glass_surface_test.dart`, `flutter test`, `dart analyze lib test`, and `flutter build apk --debug` passed. Narrow-layout visual validation remains pending because no Android emulator or USB device is currently attached.
 
 ## Log
 
@@ -80,3 +80,11 @@ L1 · 2026-11-19 · User request verbatim:
 L2 · 2026-11-19 · Read-only mapping identified one shared HomeScreen source for all four tabs, private Home-only glass helpers, and existing data-driven custom charts. Existing demo-data changes are unstaged and must be preserved.
 
 L3 · 2026-11-19 · T1 added a reusable palette, clipped glass surface, depth background, and updated app theme. The focused GlassSurface test passes and `dart analyze lib test` has no issues. The existing demo-data files remain unstaged and outside this task's commit surface.
+
+L4 · 2026-11-19 · User provided a concrete dashboard reference with a luminous balance card, horizontal quick actions, six-month bars with an average guide and current-month marker, a category ring, highlighted movements, a gradient action button, and translucent bottom navigation. T2 adapts the existing data-driven HomeScreen to that reference without changing financial calculations.
+
+L5 · 2026-11-19 · T2 completed the visual dashboard migration. It uses the shared clipped blur surface for focal cards, preserves the six-month and category calculations, labels the current month and average, includes an explicit `Otros` donut segment for accurate totals, and keeps the existing debug demo-data behavior untouched. Static analysis and the full nine-test Flutter suite pass.
+
+L6 · 2026-11-19 · T3 migrated transaction creation/detail, categories, and savings goals to the shared dark glass system. The APK compiles successfully. T4 remains partial solely because an emulator or USB device is not attached for the final narrow-screen visual pass.
+
+L7 · 2026-11-19 · User requested visibly less uniform monthly demo spending and clearer category-ring segmentation. The six-month scenario now totals approximately $716k, $1.25M, $838k, $1.416M, $692k, and $1.126M, including an explicit September home repair. The ring uses dark separators and solid segments rather than a white-ending gradient. A new deterministic test pins the low, high, and September-spike months; analysis and all nine tests pass.
