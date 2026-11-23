@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../db/database_helper.dart';
 import '../models/categoria.dart';
 import '../models/transaccion.dart';
+import '../ui/finanzas_palette.dart';
+import '../ui/glass_surface.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   const AddTransactionScreen({super.key, this.tipoInicial});
@@ -24,11 +26,10 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   int? _categoriaIdSeleccionada;
   bool _guardando = false;
 
-  static const Color teal = Color(0xFF31D9D0);
-  static const Color seafoam = Color(0xFF31D9D0);
-  static const Color success = Color(0xFF42D392);
-  static const Color surface = Color(0xFF141F26);
-  static const Color muted = Color(0xFF8EA2A5);
+  static const Color teal = FinanzasPalette.cyan;
+  static const Color success = FinanzasPalette.income;
+  static const Color surface = FinanzasPalette.backgroundElevated;
+  static const Color muted = FinanzasPalette.textMuted;
 
   @override
   void initState() {
@@ -176,137 +177,159 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nuevo movimiento')),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text('Nuevo movimiento'),
+        backgroundColor: Colors.transparent,
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(child: _tipoBoton('Gasto', 'gasto', teal)),
-                const SizedBox(width: 8),
-                Expanded(child: _tipoBoton('Ingreso', 'ingreso', success)),
-              ],
-            ),
-            const SizedBox(height: 20),
-            const Text('Monto', style: TextStyle(fontSize: 12, color: muted)),
-            TextField(
-              controller: _montoController,
-              keyboardType: TextInputType.number,
-              style: const TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFFF2FFFC),
+        child: GlassSurface(
+          padding: const EdgeInsets.all(18),
+          borderColor: teal.withValues(alpha: .28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: _tipoBoton('Gasto', 'gasto', teal)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _tipoBoton('Ingreso', 'ingreso', success)),
+                ],
               ),
-              decoration: const InputDecoration(
-                prefixText: '\$ ',
-                prefixStyle: TextStyle(color: teal, fontSize: 28),
+              const SizedBox(height: 20),
+              const Text('Monto', style: TextStyle(fontSize: 12, color: muted)),
+              TextField(
+                controller: _montoController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFFF2FFFC),
+                ),
+                decoration: const InputDecoration(
+                  prefixText: '\$ ',
+                  prefixStyle: TextStyle(color: teal, fontSize: 28),
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Categoría',
-              style: TextStyle(fontSize: 12, color: muted),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<int>(
-                    key: ValueKey(_categoriaIdSeleccionada),
-                    initialValue: _categoriaIdSeleccionada,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      filled: true,
-                      fillColor: surface,
-                      border: OutlineInputBorder(borderSide: BorderSide.none),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+              const SizedBox(height: 20),
+              const Text(
+                'Categoría',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+              const SizedBox(height: 4),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<int>(
+                      key: ValueKey(_categoriaIdSeleccionada),
+                      initialValue: _categoriaIdSeleccionada,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        filled: true,
+                        fillColor: surface,
+                        border: OutlineInputBorder(borderSide: BorderSide.none),
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                       ),
+                      items: _categorias
+                          .map(
+                            (c) => DropdownMenuItem<int>(
+                              value: c.id,
+                              child: Text(c.nombre),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: _manejarSeleccionCategoria,
                     ),
-                    items: _categorias
-                        .map(
-                          (c) => DropdownMenuItem<int>(
-                            value: c.id,
-                            child: Text(c.nombre),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: _manejarSeleccionCategoria,
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    onPressed: _mostrarDialogoNuevaCategoria,
+                    icon: const Icon(Icons.add_circle, color: teal),
+                    tooltip: 'Agregar nueva categoría',
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const Text('Fecha', style: TextStyle(fontSize: 12, color: muted)),
+              const SizedBox(height: 4),
+              InkWell(
+                onTap: _elegirFecha,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Text(
+                    _fechaIso,
+                    style: const TextStyle(color: Color(0xFFF2FFFC)),
                   ),
                 ),
-                const SizedBox(width: 8),
-                IconButton(
-                  onPressed: _mostrarDialogoNuevaCategoria,
-                  icon: const Icon(Icons.add_circle, color: teal),
-                  tooltip: 'Agregar nueva categoría',
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Descripción (opcional)',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+              TextField(
+                controller: _descripcionController,
+                decoration: const InputDecoration(
+                  filled: true,
+                  fillColor: surface,
+                  border: OutlineInputBorder(borderSide: BorderSide.none),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            const Text('Fecha', style: TextStyle(fontSize: 12, color: muted)),
-            const SizedBox(height: 4),
-            InkWell(
-              onTap: _elegirFecha,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
-                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
                 decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(14),
+                  gradient: FinanzasPalette.actionGradient,
+                  borderRadius: BorderRadius.circular(15),
+                  boxShadow: [
+                    BoxShadow(
+                      color: teal.withValues(alpha: .26),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
-                child: Text(
-                  _fechaIso,
-                  style: const TextStyle(color: Color(0xFFF2FFFC)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Descripción (opcional)',
-              style: TextStyle(fontSize: 12, color: muted),
-            ),
-            TextField(
-              controller: _descripcionController,
-              decoration: const InputDecoration(
-                filled: true,
-                fillColor: surface,
-                border: OutlineInputBorder(borderSide: BorderSide.none),
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: _guardando ? null : _guardar,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: seafoam,
-                foregroundColor: const Color(0xFF06201E),
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+                child: ElevatedButton(
+                  onPressed: _guardando ? null : _guardar,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: const Color(0xFF021111),
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  child: _guardando
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text('Guardar movimiento'),
                 ),
               ),
-              child: _guardando
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Guardar movimiento'),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

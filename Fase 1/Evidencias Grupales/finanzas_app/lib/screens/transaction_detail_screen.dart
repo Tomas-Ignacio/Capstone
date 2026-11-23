@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../db/database_helper.dart';
 import '../models/categoria.dart';
 import '../models/transaccion.dart';
+import '../ui/finanzas_palette.dart';
+import '../ui/glass_surface.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
   const TransactionDetailScreen({
@@ -26,12 +28,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   List<Categoria> _categorias = [];
   bool _cargandoCategorias = true;
 
-  static const _teal = Color(0xFF31D9D0);
-  static const _ingreso = Color(0xFF42D392);
-  static const _gasto = Color(0xFFFF8F87);
-  static const _surface = Color(0xFF141F26);
-  static const _text = Color(0xFFF2FFFC);
-  static const _muted = Color(0xFF8EA2A5);
+  static const _teal = FinanzasPalette.cyan;
+  static const _ingreso = FinanzasPalette.income;
+  static const _gasto = FinanzasPalette.expense;
+  static const _surface = FinanzasPalette.backgroundElevated;
+  static const _text = FinanzasPalette.text;
+  static const _muted = FinanzasPalette.textMuted;
 
   @override
   void initState() {
@@ -181,8 +183,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     final tipoTexto = esGasto ? 'Gasto' : 'Ingreso';
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Detalle del movimiento'),
+        backgroundColor: Colors.transparent,
         actions: [
           IconButton(
             tooltip: 'Eliminar movimiento',
@@ -194,13 +198,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Container(
+          GlassSurface(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: color.withValues(alpha: 0.28)),
-            ),
+            radius: 22,
+            color: color.withValues(alpha: .14),
+            borderColor: color.withValues(alpha: .36),
             child: Column(
               children: [
                 Icon(
@@ -294,13 +296,12 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     VoidCallback? accion,
     String? textoAccion,
   }) {
-    return Container(
+    return GlassSurface(
+      padding: EdgeInsets.zero,
+      radius: 16,
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: const Color(0xFF23343B)),
-      ),
+      color: _surface.withValues(alpha: .88),
+      borderColor: _teal.withValues(alpha: .16),
       child: Material(
         color: Colors.transparent,
         child: ListTile(

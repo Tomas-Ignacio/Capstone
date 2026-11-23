@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../db/database_helper.dart';
 import '../models/categoria.dart';
+import '../ui/finanzas_palette.dart';
+import '../ui/glass_surface.dart';
 
 class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
@@ -11,12 +13,12 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
-  static const _background = Color(0xFF0B1014);
-  static const _surface = Color(0xFF141F26);
-  static const _cyan = Color(0xFF31D9D0);
-  static const _emerald = Color(0xFF42D392);
-  static const _text = Color(0xFFF2FFFC);
-  static const _muted = Color(0xFF8EA2A5);
+  static const _background = FinanzasPalette.background;
+  static const _surface = FinanzasPalette.backgroundElevated;
+  static const _cyan = FinanzasPalette.cyan;
+  static const _emerald = FinanzasPalette.income;
+  static const _text = FinanzasPalette.text;
+  static const _muted = FinanzasPalette.textMuted;
 
   final _db = DatabaseHelper.instance;
   List<Categoria> _categorias = [];
@@ -152,14 +154,31 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   Widget build(BuildContext context) {
     final color = _tipo == 'gasto' ? _cyan : _emerald;
     return Scaffold(
-      backgroundColor: _background,
-      appBar: AppBar(title: const Text('Categorías')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _agregarCategoria,
-        backgroundColor: color,
-        foregroundColor: _background,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Agregar'),
+      backgroundColor: Colors.transparent,
+      appBar: AppBar(
+        title: const Text('Categorías'),
+        backgroundColor: Colors.transparent,
+      ),
+      floatingActionButton: Container(
+        decoration: BoxDecoration(
+          gradient: FinanzasPalette.actionGradient,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: .28),
+              blurRadius: 17,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: FloatingActionButton.extended(
+          onPressed: _agregarCategoria,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          foregroundColor: _background,
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('Agregar'),
+        ),
       ),
       body: _cargando
           ? const Center(child: CircularProgressIndicator(color: _cyan))
@@ -196,12 +215,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                   if (_categorias.isEmpty)
                     _vacio()
                   else
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _surface,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFF23343B)),
-                      ),
+                    GlassSurface(
+                      padding: EdgeInsets.zero,
+                      color: _surface.withValues(alpha: .88),
+                      borderColor: color.withValues(alpha: .24),
                       child: Column(
                         children: _categorias.asMap().entries.map((entrada) {
                           final index = entrada.key;
@@ -298,13 +315,10 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
     );
   }
 
-  Widget _vacio() => Container(
+  Widget _vacio() => GlassSurface(
     padding: const EdgeInsets.all(24),
-    decoration: BoxDecoration(
-      color: _surface,
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFF23343B)),
-    ),
+    color: _surface.withValues(alpha: .88),
+    borderColor: _cyan.withValues(alpha: .25),
     child: const Column(
       children: [
         Icon(Icons.category_outlined, color: _cyan, size: 32),

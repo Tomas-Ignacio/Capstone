@@ -5,6 +5,7 @@ import '../models/categoria.dart';
 import '../models/meta_ahorro.dart';
 import '../models/presupuesto.dart';
 import '../models/transaccion.dart';
+import '../services/demo_data_builder.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -305,5 +306,83 @@ class DatabaseHelper {
       await txn.delete('presupuesto');
       await txn.delete('meta_ahorro');
     });
+  }
+
+  /// Reemplaza los datos monetarios por un escenario local para demostraciones.
+  Future<void> cargarEjemploDeSeisMeses({DateTime? fechaReferencia}) async {
+    final db = await database;
+    final scenario = DemoDataBuilder.build(referenceDate: fechaReferencia);
+
+    await db.transaction((txn) async {
+      await txn.delete('transaccion');
+      await txn.delete('presupuesto');
+      await txn.delete('meta_ahorro');
+
+      final categoryIds = <String, int>{};
+      for (final transaction in scenario.transactions) {
+        final key = '${transaction.type}:${transaction.category}';
+        final categoryId =
+            categoryIds[key] ??
+            await _findOrCreateCategory(
+              txn,
+              name: transaction.category,
+              type: transaction.type,
+            );
+        categoryIds[key] = categoryId;
+        await txn.insert('transaccion', {
+          'categoria_id': categoryId,
+          'monto': transaction.amount,
+          'fecha': transaction.date,
+          'descripcion': transaction.description,
+          'tipo': transaction.type,
+          'origen': 'manual',
+          'estado': 'confirmado',
+          'hora': '12:00:00',
+        });
+      }
+
+      for (final budget in scenario.budgets) {
+        final key = 'gasto:${budget.category}';
+        final categoryId =
+            categoryIds[key] ??
+            await _findOrCreateCategory(
+              txn,
+              name: budget.category,
+              type: 'gasto',
+            );
+        categoryIds[key] = categoryId;
+        await txn.insert('presupuesto', {
+          'categoria_id': categoryId,
+          'monto_limite': budget.amountLimit,
+          'mes': budget.month,
+        });
+      }
+
+      for (final savingsGoal in scenario.savingsGoals) {
+        await txn.insert('meta_ahorro', {
+          'nombre': savingsGoal.name,
+          'monto_objetivo': savingsGoal.targetAmount,
+          'monto_actual': savingsGoal.currentAmount,
+          'fecha_creacion': savingsGoal.createdAt,
+        });
+      }
+    });
+  }
+
+  Future<int> _findOrCreateCategory(
+    Transaction txn, {
+    required String name,
+    required String type,
+  }) async {
+    final existing = await txn.query(
+      'categoria',
+      columns: ['id'],
+      where: 'nombre = ? AND tipo = ?',
+      whereArgs: [name, type],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return existing.first['id'] as int;
+
+    return txn.insert('categoria', {'nombre': name, 'tipo': type});
   }
 }

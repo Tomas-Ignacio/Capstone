@@ -1,10 +1,13 @@
 import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../db/database_helper.dart';
+import '../ui/finanzas_palette.dart';
+import '../ui/glass_surface.dart';
 import '../models/categoria.dart';
 import '../models/presupuesto.dart';
 import '../models/transaccion.dart';
@@ -27,14 +30,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     'com.capstone.finanzas_app/detector',
   );
 
-  static const _background = Color(0xFF0B1014);
-  static const _surface = Color(0xFF141F26);
-  static const _cyan = Color(0xFF31D9D0);
-  static const _emerald = Color(0xFF42D392);
-  static const _violet = Color(0xFF8B7CFF);
-  static const _danger = Color(0xFFFF8F87);
-  static const _text = Color(0xFFF2FFFC);
-  static const _muted = Color(0xFF8EA2A5);
+  static const _background = FinanzasPalette.background;
+  static const _surface = FinanzasPalette.backgroundElevated;
+  static const _cyan = FinanzasPalette.cyan;
+  static const _emerald = FinanzasPalette.income;
+  static const _violet = FinanzasPalette.violetSoft;
+  static const _danger = FinanzasPalette.expense;
+  static const _text = FinanzasPalette.text;
+  static const _muted = FinanzasPalette.textMuted;
 
   double _ingresos = 0;
   double _gastos = 0;
@@ -211,6 +214,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _cargarDatos();
     if (mounted) {
       _mensaje('Datos de prueba reiniciados. Tu saldo quedó en \$0.');
+    }
+  }
+
+  Future<void> _cargarEjemploDemostracion() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Cargar ejemplo de 6 meses?'),
+        content: const Text(
+          'Se reemplazarán los movimientos, presupuestos y metas actuales por un ejemplo con sueldo, gastos, presupuesto y ahorro.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cargar ejemplo'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true) return;
+
+    await _db.cargarEjemploDeSeisMeses();
+    await _cargarDatos();
+    if (mounted) {
+      setState(() => _seccionActual = 0);
+      _mensaje('Ejemplo cargado: 6 meses de ingresos, gastos y ahorro.');
     }
   }
 
@@ -485,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
+      backgroundColor: Colors.transparent,
       body: _cargando
           ? const Center(child: CircularProgressIndicator(color: _cyan))
           : _errorCarga != null
@@ -494,47 +527,79 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               index: _seccionActual,
               children: [_inicio(), _actividad(), _presupuesto(), _perfil()],
             ),
-      floatingActionButton: _seccionActual < 2
-          ? FloatingActionButton(
-              heroTag: 'nuevo_movimiento',
-              backgroundColor: _cyan,
-              foregroundColor: _background,
-              onPressed: _irAAgregar,
-              child: const Icon(Icons.add_rounded),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        height: 70,
-        selectedIndex: _seccionActual,
-        onDestinationSelected: (indice) =>
-            setState(() => _seccionActual = indice),
-        backgroundColor: const Color(0xFF101A20),
-        indicatorColor: _cyan.withValues(alpha: .17),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Inicio',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.swap_horiz_outlined),
-            selectedIcon: Icon(Icons.swap_horiz_rounded),
-            label: 'Actividad',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.donut_small_outlined),
-            selectedIcon: Icon(Icons.donut_small_rounded),
-            label: 'Presupuesto',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Perfil',
-          ),
-        ],
-      ),
+      floatingActionButton: _seccionActual < 2 ? _botonFlotante() : null,
+      bottomNavigationBar: _navegacionInferior(),
     );
   }
+
+  Widget _botonFlotante() => Container(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: FinanzasPalette.actionGradient,
+      boxShadow: [
+        BoxShadow(
+          color: _cyan.withValues(alpha: .32),
+          blurRadius: 24,
+          offset: const Offset(0, 10),
+        ),
+      ],
+    ),
+    child: FloatingActionButton(
+      heroTag: 'nuevo_movimiento',
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      foregroundColor: _background,
+      onPressed: _irAAgregar,
+      child: const Icon(Icons.add_rounded, size: 29),
+    ),
+  );
+
+  Widget _navegacionInferior() => GlassSurface(
+    padding: EdgeInsets.zero,
+    radius: 0,
+    blurSigma: 14,
+    color: _surface.withValues(alpha: .88),
+    borderColor: Colors.white.withValues(alpha: .07),
+    child: NavigationBar(
+      height: 76,
+      selectedIndex: _seccionActual,
+      onDestinationSelected: (indice) =>
+          setState(() => _seccionActual = indice),
+      backgroundColor: Colors.transparent,
+      indicatorColor: _cyan.withValues(alpha: .18),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? _cyan : _muted,
+          fontSize: 12,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w800
+              : FontWeight.w600,
+        ),
+      ),
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.home_outlined),
+          selectedIcon: Icon(Icons.home_rounded),
+          label: 'Inicio',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.swap_horiz_outlined),
+          selectedIcon: Icon(Icons.swap_horiz_rounded),
+          label: 'Actividad',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.donut_small_outlined),
+          selectedIcon: Icon(Icons.donut_small_rounded),
+          label: 'Presupuesto',
+        ),
+        NavigationDestination(
+          icon: Icon(Icons.person_outline_rounded),
+          selectedIcon: Icon(Icons.person_rounded),
+          label: 'Perfil',
+        ),
+      ],
+    ),
+  );
 
   Widget _error() => Center(
     child: Padding(
@@ -563,10 +628,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       0,
       (suma, item) => suma + item,
     );
-    final ahorro = math.max(0.0, _ingresosMes - _gastosMes).toDouble();
-    final fraccionPresupuesto = _limiteTotal == 0
-        ? 0.0
-        : (_gastosMes / _limiteTotal).clamp(0.0, 1.0).toDouble();
 
     return RefreshIndicator(
       color: _cyan,
@@ -577,120 +638,78 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 112),
         children: [
           _saludo(),
-          const SizedBox(height: 15),
+          const SizedBox(height: 18),
           _hero(),
-          const SizedBox(height: 21),
+          const SizedBox(height: 24),
           _tituloSeccion('Acciones rápidas'),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
           _accionesRapidas(),
-          const SizedBox(height: 21),
-          _tituloSeccion('Salud financiera'),
-          const SizedBox(height: 9),
-          Row(
-            children: [
-              Expanded(
-                child: _saludCard(
-                  icono: Icons.pie_chart_outline_rounded,
-                  titulo: 'Presupuesto',
-                  valor: _limiteTotal == 0
-                      ? '—'
-                      : '${(fraccionPresupuesto * 100).round()}%',
-                  detalle: _limiteTotal == 0
-                      ? 'Sin límites definidos'
-                      : '${_fmt(_gastosMes)} usado',
-                  color: _emerald,
-                  onTap: () => setState(() => _seccionActual = 2),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _saludCard(
-                  icono: Icons.savings_outlined,
-                  titulo: 'Ahorro del mes',
-                  valor: _fmt(ahorro),
-                  detalle: 'Ingresos menos gastos',
-                  color: _violet,
-                  onTap: _abrirMetasAhorro,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 21),
-          _comparacionMensual(),
-          const SizedBox(height: 12),
-          _alertaPresupuesto(),
-          const SizedBox(height: 21),
+          const SizedBox(height: 26),
           _tituloSeccion('Gastos por mes'),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
           _gastosMensuales(),
-          const SizedBox(height: 21),
-          _tituloSeccion('Asistente financiero inteligente'),
-          const SizedBox(height: 9),
-          _asistenteFinanciero(),
-          const SizedBox(height: 21),
-          _tituloSeccion(
-            'Gastos de ${_mesLegible(DateTime.now()).split(' ').first}',
-          ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 24),
           _distribucion(gastoTotal),
-          if (_categoriasPrincipales.isNotEmpty) ...[
-            const SizedBox(height: 21),
-            _tituloSeccion('Categorías principales'),
-            const SizedBox(height: 9),
-            _categoriasDestacadas(gastoTotal),
-          ],
-          const SizedBox(height: 21),
+          const SizedBox(height: 24),
           _tituloSeccion(
             'Movimientos recientes',
             accion: 'Ver todos',
             onTap: () => setState(() => _seccionActual = 1),
           ),
-          const SizedBox(height: 9),
+          const SizedBox(height: 10),
           _listaMovimientos(_movimientos.take(3).toList()),
+          const SizedBox(height: 24),
+          _tituloSeccion('Asistente financiero'),
+          const SizedBox(height: 10),
+          _asistenteFinanciero(),
         ],
       ),
     );
   }
 
   Widget _saludo() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Buenas tardes',
-              style: TextStyle(color: _muted, fontSize: 14),
-            ),
-            const SizedBox(height: 2),
-            const Text(
               'Hola, Tomás',
               style: TextStyle(
                 color: _text,
-                fontSize: 26,
+                fontSize: 30,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -1,
+                letterSpacing: -1.1,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 11),
             Row(
               children: [
                 Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: _emerald,
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: _detectorActivo ? _emerald : _muted,
                     shape: BoxShape.circle,
+                    boxShadow: _detectorActivo
+                        ? [
+                            BoxShadow(
+                              color: _emerald.withValues(alpha: .55),
+                              blurRadius: 8,
+                            ),
+                          ]
+                        : null,
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 7),
                 Text(
                   _detectorActivo
                       ? 'Detector automático activo'
                       : 'Detector automático inactivo',
                   style: TextStyle(
-                    color: _detectorActivo ? const Color(0xFFA0E8D1) : _muted,
-                    fontSize: 12,
+                    color: _detectorActivo ? _emerald : _muted,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -708,86 +727,108 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
 
   Widget _hero() => _glass(
-    padding: const EdgeInsets.all(20),
-    borderColor: _cyan.withValues(alpha: .25),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            const Expanded(
+    conBlur: true,
+    padding: EdgeInsets.zero,
+    borderColor: _cyan.withValues(alpha: .42),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(20, 19, 20, 17),
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          center: const Alignment(.55, -.85),
+          radius: 1.35,
+          colors: [
+            _cyan.withValues(alpha: .17),
+            const Color(0xD9122028),
+            const Color(0xE5091117),
+          ],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Patrimonio disponible',
+                  style: TextStyle(
+                    color: _muted,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: _ocultarSaldo ? 'Mostrar saldo' : 'Ocultar saldo',
+                onPressed: () => setState(() => _ocultarSaldo = !_ocultarSaldo),
+                icon: Icon(
+                  _ocultarSaldo
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: const Color(0xFFE4FFFF),
+                  size: 21,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              alignment: Alignment.centerLeft,
+              fit: BoxFit.scaleDown,
               child: Text(
-                'Patrimonio disponible',
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+                _ocultarSaldo ? '••••••••' : _fmt(_saldo),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 43,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -1.7,
                 ),
               ),
             ),
-            IconButton(
-              tooltip: _ocultarSaldo ? 'Mostrar saldo' : 'Ocultar saldo',
-              onPressed: () => setState(() => _ocultarSaldo = !_ocultarSaldo),
-              icon: Icon(
-                _ocultarSaldo
-                    ? Icons.visibility_off_outlined
-                    : Icons.visibility_outlined,
-                color: const Color(0xFFC5DEDB),
-                size: 20,
-              ),
-            ),
-          ],
-        ),
-        SizedBox(
-          width: double.infinity,
-          child: FittedBox(
-            alignment: Alignment.centerLeft,
-            fit: BoxFit.scaleDown,
-            child: Text(
-              _ocultarSaldo ? '••••••••' : _fmt(_saldo),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 42,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.5,
-              ),
+          ),
+          Text(
+            _mesLegible(DateTime.now()),
+            style: const TextStyle(
+              color: _muted,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
             ),
           ),
-        ),
-        Text(
-          _mesLegible(DateTime.now()),
-          style: const TextStyle(color: _muted, fontSize: 12),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 112,
-          width: double.infinity,
-          child: CustomPaint(painter: _BalanceTrendPainter(_tendenciaSemana())),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _miniMetrica('Ingresos', _fmt(_ingresosMes), _emerald),
-            const SizedBox(width: 7),
-            _miniMetrica('Gastos', _fmt(_gastosMes), _danger),
-            const SizedBox(width: 7),
-            _miniMetrica(
-              'Ahorro',
-              _fmt(math.max(0.0, _ingresosMes - _gastosMes).toDouble()),
-              _violet,
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 104,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _BalanceTrendPainter(_tendenciaSemana()),
             ),
-          ],
-        ),
-      ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _miniMetrica('Ingresos', _fmt(_ingresosMes), _emerald),
+              const SizedBox(width: 8),
+              _miniMetrica('Gastos', _fmt(_gastosMes), _danger),
+              const SizedBox(width: 8),
+              _miniMetrica(
+                'Ahorro',
+                _fmt(math.max(0.0, _ingresosMes - _gastosMes).toDouble()),
+                _violet,
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
   );
 
   Widget _miniMetrica(String titulo, String valor, Color color) => Expanded(
     child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .05),
-        borderRadius: BorderRadius.circular(11),
+        color: color.withValues(alpha: .12),
+        border: Border.all(color: color.withValues(alpha: .20)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -797,7 +838,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             style: const TextStyle(
               color: _muted,
               fontSize: 10,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 2),
@@ -808,8 +849,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               valor,
               style: TextStyle(
                 color: color,
-                fontSize: 14,
+                fontSize: 15,
                 fontWeight: FontWeight.w800,
+                shadows: [
+                  Shadow(color: color.withValues(alpha: .34), blurRadius: 9),
+                ],
               ),
             ),
           ),
@@ -822,7 +866,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     children: [
       Expanded(
         child: _accion(
-          Icons.add_rounded,
+          Icons.remove_rounded,
           'Añadir gasto',
           () => _irAAgregar(tipoInicial: 'gasto'),
           color: _danger,
@@ -831,7 +875,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       const SizedBox(width: 9),
       Expanded(
         child: _accion(
-          Icons.add_circle_outline_rounded,
+          Icons.add_rounded,
           'Añadir ingreso',
           () => _irAAgregar(tipoInicial: 'ingreso'),
           color: _emerald,
@@ -849,273 +893,46 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     color: Colors.transparent,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(17),
+      borderRadius: BorderRadius.circular(18),
       child: Ink(
-        height: 104,
+        height: 59,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: .055),
-          border: Border.all(color: Colors.white.withValues(alpha: .10)),
-          borderRadius: BorderRadius.circular(17),
+          gradient: LinearGradient(
+            colors: [
+              color.withValues(alpha: .28),
+              color.withValues(alpha: .13),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          border: Border.all(color: color.withValues(alpha: .34)),
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: .11),
+              blurRadius: 14,
+              offset: const Offset(0, 7),
+            ),
+          ],
         ),
-        child: Column(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .15),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icono, color: color, size: 24),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              texto,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFFC8DAD8),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _saludCard({
-    required IconData icono,
-    required String titulo,
-    required String valor,
-    required String detalle,
-    required Color color,
-    VoidCallback? onTap,
-  }) => _glass(
-    padding: const EdgeInsets.all(15),
-    child: GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        // The global accessibility scale can enlarge labels and values.
-        // Keep enough vertical room so the financial summary never overflows.
-        height: 124,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .16),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Icon(icono, color: color, size: 20),
-            ),
-            const Spacer(),
-            Text(
-              titulo,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              valor,
-              style: const TextStyle(
-                color: _text,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            Text(
-              detalle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: _muted, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _comparacionMensual() {
-    final comparacion = FinancialInsights.compareMonthlyExpenses(
-      currentMonth: _gastosMes,
-      previousMonth: _gastosMesAnterior,
-    );
-    if (_gastosMesAnterior == 0) {
-      return _glass(
-        padding: const EdgeInsets.all(14),
-        child: const Row(
-          children: [
-            Icon(Icons.calendar_month_outlined, color: _violet, size: 26),
-            SizedBox(width: 12),
-            Expanded(
+            Icon(icono, color: color, size: 22),
+            const SizedBox(width: 8),
+            Flexible(
               child: Text(
-                'Aún no hay gastos del mes anterior para comparar.',
-                style: TextStyle(color: _muted, fontSize: 13),
+                texto,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: _text,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ],
         ),
-      );
-    }
-
-    final color = comparacion.isSaving ? _emerald : _danger;
-    final icono = comparacion.isSaving
-        ? Icons.trending_down_rounded
-        : comparacion.isHigher
-        ? Icons.trending_up_rounded
-        : Icons.trending_flat_rounded;
-    final mensaje = comparacion.isEqual
-        ? 'Gastaste lo mismo que el mes pasado.'
-        : comparacion.isSaving
-        ? 'Gastaste ${_fmt(comparacion.difference)} menos que el mes pasado.'
-        : 'Gastaste ${_fmt(comparacion.difference)} más que el mes pasado.';
-
-    return _glass(
-      padding: const EdgeInsets.all(14),
-      color: color.withValues(alpha: .10),
-      borderColor: color.withValues(alpha: .28),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .15),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icono, color: color, size: 24),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Comparación mensual',
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  mensaje,
-                  style: const TextStyle(color: _muted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _alertaPresupuesto() {
-    if (_presupuestos.isEmpty) {
-      return _tarjetaAccionPresupuesto(
-        icono: Icons.add_chart_rounded,
-        color: _cyan,
-        titulo: 'Aún no tienes presupuestos',
-        detalle: 'Crea uno por categoría para anticipar tus gastos.',
-      );
-    }
-
-    final gastadoPorCategoria = <int, double>{};
-    for (final movimiento in _movimientos) {
-      if (movimiento.tipo == 'gasto' &&
-          movimiento.fecha.startsWith(_mesClave(DateTime.now()))) {
-        gastadoPorCategoria.update(
-          movimiento.categoriaId,
-          (total) => total + movimiento.monto,
-          ifAbsent: () => movimiento.monto,
-        );
-      }
-    }
-    final proximo = _presupuestos
-        .map(
-          (presupuesto) => _EstadoPresupuesto(
-            presupuesto: presupuesto,
-            gastado: gastadoPorCategoria[presupuesto.categoriaId] ?? 0,
-          ),
-        )
-        .reduce(
-          (actual, siguiente) =>
-              actual.uso >= siguiente.uso ? actual : siguiente,
-        );
-    final categoria = _categoriasPorId[proximo.presupuesto.categoriaId];
-    final restante = math.max(
-      0.0,
-      proximo.presupuesto.montoLimite - proximo.gastado,
-    );
-    final excedido = proximo.gastado > proximo.presupuesto.montoLimite;
-    final color = excedido ? _danger : _emerald;
-    final detalle = excedido
-        ? '${categoria?.nombre ?? 'Esta categoría'} superó su límite por ${_fmt(proximo.gastado - proximo.presupuesto.montoLimite)}.'
-        : '${categoria?.nombre ?? 'Esta categoría'}: quedan ${_fmt(restante)} de ${_fmt(proximo.presupuesto.montoLimite)}.';
-    return _tarjetaAccionPresupuesto(
-      icono: excedido
-          ? Icons.warning_amber_rounded
-          : Icons.account_balance_wallet_outlined,
-      color: color,
-      titulo: excedido
-          ? 'Presupuesto superado'
-          : 'Próxima alerta de presupuesto',
-      detalle: detalle,
-    );
-  }
-
-  Widget _tarjetaAccionPresupuesto({
-    required IconData icono,
-    required Color color,
-    required String titulo,
-    required String detalle,
-  }) => GestureDetector(
-    onTap: () => setState(() => _seccionActual = 2),
-    child: _glass(
-      padding: const EdgeInsets.all(14),
-      borderColor: color.withValues(alpha: .28),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icono, color: color, size: 23),
-          ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  titulo,
-                  style: const TextStyle(
-                    color: _text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  detalle,
-                  style: const TextStyle(color: _muted, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: _muted),
-        ],
       ),
     ),
   );
@@ -1130,87 +947,207 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       0,
       (actual, mes) => actual + mes.monto,
     );
+    final promedio = meses.isEmpty ? 0.0 : totalSemestre / meses.length;
+    final comparacion = FinancialInsights.compareMonthlyExpenses(
+      currentMonth: _gastosMes,
+      previousMonth: _gastosMesAnterior,
+    );
+    final variacion = _gastosMesAnterior == 0
+        ? null
+        : (comparacion.difference / _gastosMesAnterior * 100).toStringAsFixed(
+            1,
+          );
     return _glass(
-      padding: const EdgeInsets.fromLTRB(15, 15, 15, 11),
+      conBlur: true,
+      padding: const EdgeInsets.fromLTRB(16, 17, 16, 13),
+      color: const Color(0xD9112028),
+      borderColor: _violet.withValues(alpha: .42),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             maximo == 0
-                ? 'Aún no hay gastos registrados.'
+                ? 'Aún no hay gastos registrados'
                 : '${_fmt(_gastosMes)} gastados este mes',
             style: const TextStyle(
               color: _text,
-              fontSize: 15,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            maximo == 0
-                ? 'Registra un gasto para ver la comparación mensual.'
-                : 'Total últimos 6 meses: ${_fmt(totalSemestre)}',
-            style: const TextStyle(color: _muted, fontSize: 11),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: 122,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: meses.map((mes) {
-                final fraccion = maximo == 0 ? 0.0 : mes.monto / maximo;
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (mes.monto > 0)
-                          FittedBox(
-                            child: Text(
-                              _fmt(mes.monto),
-                              style: const TextStyle(
-                                color: _muted,
-                                fontSize: 9,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 5),
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 350),
-                              width: double.infinity,
-                              height: math.max(5, fraccion * 73),
-                              decoration: BoxDecoration(
-                                color: mes.actual ? _cyan : _violet,
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          mes.etiqueta,
-                          style: TextStyle(
-                            color: mes.actual ? _cyan : _muted,
-                            fontSize: 10,
-                            fontWeight: mes.actual
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
+          const SizedBox(height: 4),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 7,
+            runSpacing: 4,
+            children: [
+              Text(
+                maximo == 0
+                    ? 'Registra gastos para activar tu historial mensual.'
+                    : 'Total últimos 6 meses: ${_fmt(totalSemestre)}',
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (variacion != null)
+                Text(
+                  '${comparacion.isSaving ? '↓' : '↑'} $variacion% vs. mes pasado',
+                  style: TextStyle(
+                    color: comparacion.isSaving ? _emerald : _danger,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 17),
+          SizedBox(
+            height: 152,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final fraccionPromedio = maximo == 0
+                    ? 0.0
+                    : (promedio / maximo).clamp(0.0, 1.0).toDouble();
+                final guiaY = 40 + (1 - fraccionPromedio) * 77;
+                return Stack(
+                  children: [
+                    if (maximo > 0) ...[
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: guiaY,
+                        child: CustomPaint(
+                          size: Size(constraints.maxWidth, 1),
+                          painter: const _DottedLinePainter(_muted),
+                        ),
+                      ),
+                      Positioned(
+                        left: 2,
+                        top: math.max(21, guiaY - 15),
+                        child: const Text(
+                          'Promedio',
+                          style: TextStyle(
+                            color: _muted,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                    Positioned.fill(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: meses
+                            .map((mes) => _barraGastoMensual(mes, maximo))
+                            .toList(),
+                      ),
+                    ),
+                  ],
                 );
-              }).toList(),
+              },
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _barraGastoMensual(_GastoMensual mes, double maximo) {
+    final fraccion = maximo == 0 ? 0.0 : mes.monto / maximo;
+    final colorBase = mes.actual ? _cyan : _violet;
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Column(
+          children: [
+            SizedBox(
+              height: 23,
+              child: mes.actual
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _cyan,
+                        borderRadius: BorderRadius.circular(99),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _cyan.withValues(alpha: .46),
+                            blurRadius: 11,
+                          ),
+                        ],
+                      ),
+                      child: const Text(
+                        'Actual',
+                        style: TextStyle(
+                          color: _background,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              _fmtCompacto(mes.monto),
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: TextStyle(
+                color: mes.actual ? FinanzasPalette.cyanSoft : _muted,
+                fontSize: mes.actual ? 11 : 10,
+                fontWeight: mes.actual ? FontWeight.w900 : FontWeight.w600,
+              ),
+            ),
+            const Spacer(),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 420),
+              curve: Curves.easeOutCubic,
+              width: double.infinity,
+              height: math.max(10, fraccion * 73),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: mes.actual
+                      ? [FinanzasPalette.cyanSoft, _cyan]
+                      : [const Color(0xFFA586F8), const Color(0xFF5E5DC7)],
+                ),
+                border: Border.all(color: colorBase.withValues(alpha: .60)),
+                borderRadius: BorderRadius.circular(14),
+                boxShadow: mes.actual
+                    ? [
+                        BoxShadow(
+                          color: _cyan.withValues(alpha: .40),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              mes.etiqueta,
+              style: TextStyle(
+                color: mes.actual ? _cyan : _muted,
+                fontSize: 12,
+                fontWeight: mes.actual ? FontWeight.w900 : FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _fmtCompacto(double valor) {
+    if (valor <= 0) return r'$0';
+    if (valor >= 1000000) return '\$${(valor / 1000000).toStringAsFixed(1)}M';
+    return '\$${(valor / 1000).round()}k';
   }
 
   Widget _asistenteFinanciero() {
@@ -1221,9 +1158,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       totalBudget: _limiteTotal,
     );
     return _glass(
+      conBlur: true,
       padding: EdgeInsets.zero,
-      color: const Color(0xFF15232A),
-      borderColor: _cyan.withValues(alpha: .25),
+      color: const Color(0xDC101D25),
+      borderColor: _cyan.withValues(alpha: .42),
       child: Column(
         children: [
           Padding(
@@ -1252,14 +1190,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         'Recomendaciones basadas en tus datos',
                         style: TextStyle(
                           color: _text,
-                          fontSize: 13,
+                          fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       SizedBox(height: 2),
                       Text(
                         'Análisis local: no comparte tu información.',
-                        style: TextStyle(color: _muted, fontSize: 10),
+                        style: TextStyle(color: _muted, fontSize: 11),
                       ),
                     ],
                   ),
@@ -1294,7 +1232,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 11),
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: .045),
+        color: Colors.white.withValues(alpha: .055),
+        border: Border.all(color: configuracion.$2.withValues(alpha: .12)),
         borderRadius: BorderRadius.circular(13),
       ),
       child: Row(
@@ -1309,14 +1248,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   insight.title,
                   style: const TextStyle(
                     color: _text,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   insight.message,
-                  style: const TextStyle(color: _muted, fontSize: 10),
+                  style: const TextStyle(color: _muted, fontSize: 11),
                 ),
               ],
             ),
@@ -1334,38 +1273,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         'Registra movimientos para visualizar su distribución.',
       );
     }
+    final principales = _categoriasPrincipales.take(3).toList();
     final colores = <Color>[_cyan, _emerald, _violet];
-    final valores = _categoriasPrincipales.map((item) => item.value).toList();
+    final valores = principales.map((item) => item.value).toList();
+    final totalPrincipales = valores.fold<double>(
+      0,
+      (suma, item) => suma + item,
+    );
+    final restante = math.max(0.0, total - totalPrincipales);
+    if (restante > 0) valores.add(restante);
+    final coloresDona = [...colores, if (restante > 0) _muted];
     return _glass(
+      conBlur: true,
+      padding: const EdgeInsets.all(16),
+      color: const Color(0xD9112028),
+      borderColor: _cyan.withValues(alpha: .25),
       child: Row(
         children: [
           SizedBox(
-            width: 112,
-            height: 112,
+            width: 126,
+            height: 126,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 CustomPaint(
-                  size: const Size.square(112),
-                  painter: _SpendingRingPainter(valores, colores),
+                  size: const Size.square(126),
+                  painter: _SpendingRingPainter(valores, coloresDona),
                 ),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      _fmt(total),
-                      style: const TextStyle(
-                        color: _text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
+                    FittedBox(
+                      child: Text(
+                        _fmt(total),
+                        style: const TextStyle(
+                          color: _text,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                     ),
                     const Text(
                       'GASTADO',
                       style: TextStyle(
                         color: _muted,
-                        fontSize: 8,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .7,
                       ),
                     ),
                   ],
@@ -1373,7 +1327,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1382,12 +1336,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   'Distribución por categoría',
                   style: TextStyle(
                     color: _text,
-                    fontSize: 11,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 8),
-                ..._categoriasPrincipales.asMap().entries.map((item) {
+                const SizedBox(height: 10),
+                ...principales.asMap().entries.map((item) {
                   final indice = item.key;
                   final entrada = item.value;
                   return Padding(
@@ -1395,21 +1349,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     child: Row(
                       children: [
                         Container(
-                          width: 7,
-                          height: 7,
+                          width: 8,
+                          height: 8,
                           decoration: BoxDecoration(
                             color: colores[indice],
                             shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: colores[indice].withValues(alpha: .42),
+                                blurRadius: 6,
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             entrada.key,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              color: Color(0xFFBED2D0),
-                              fontSize: 10,
+                              color: Color(0xFFD3E4E4),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
@@ -1417,14 +1378,49 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           '${(entrada.value / total * 100).round()}%',
                           style: const TextStyle(
                             color: _text,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
                     ),
                   );
                 }),
+                if (restante > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: _muted,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        const Expanded(
+                          child: Text(
+                            'Otros',
+                            style: TextStyle(
+                              color: Color(0xFFD3E4E4),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${(restante / total * 100).round()}%',
+                          style: const TextStyle(
+                            color: _text,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1432,71 +1428,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
     );
   }
-
-  Widget _categoriasDestacadas(double total) => Column(
-    children: _categoriasPrincipales.take(2).map((entrada) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 9),
-        child: _glass(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-          child: Row(
-            children: [
-              Container(
-                width: 35,
-                height: 35,
-                decoration: BoxDecoration(
-                  color: _cyan.withValues(alpha: .13),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  _iconoCategoria(entrada.key),
-                  color: _cyan,
-                  size: 19,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entrada.key,
-                      style: const TextStyle(
-                        color: _text,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: (entrada.value / total)
-                            .clamp(0.0, 1.0)
-                            .toDouble(),
-                        minHeight: 6,
-                        backgroundColor: const Color(0xFF294147),
-                        valueColor: const AlwaysStoppedAnimation(_cyan),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                _fmt(entrada.value),
-                style: const TextStyle(
-                  color: _text,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }).toList(),
-  );
 
   Widget _actividad() {
     final filtrados = _movimientos.where((item) {
@@ -1969,17 +1900,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           () => _mensaje('El resumen usa el mes en curso.'),
         ),
       ]),
-      const SizedBox(height: 21),
-      _tituloSeccion('Modo pruebas'),
-      const SizedBox(height: 9),
-      _opciones([
-        _Opcion(
-          Icons.restart_alt_rounded,
-          'Reiniciar datos',
-          'Borra movimientos, presupuestos y metas',
-          _reiniciarDatosPrueba,
-        ),
-      ]),
+      if (kDebugMode) ...[
+        const SizedBox(height: 21),
+        _tituloSeccion('Modo pruebas'),
+        const SizedBox(height: 9),
+        _opciones([
+          _Opcion(
+            Icons.auto_graph_rounded,
+            'Cargar ejemplo de 6 meses',
+            'Agrega sueldo, gastos, presupuesto y ahorro',
+            _cargarEjemploDemostracion,
+          ),
+          _Opcion(
+            Icons.restart_alt_rounded,
+            'Reiniciar datos',
+            'Borra movimientos, presupuestos y metas',
+            _reiniciarDatosPrueba,
+          ),
+        ]),
+      ],
       const SizedBox(height: 21),
       _tituloSeccion('Información'),
       const SizedBox(height: 9),
@@ -2118,7 +2057,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               titulo,
               style: const TextStyle(
                 color: _text,
-                fontSize: 16,
+                fontSize: 19,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -2153,7 +2092,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       );
     }
     return _glass(
+      conBlur: true,
       padding: EdgeInsets.zero,
+      color: _surface.withValues(alpha: .86),
       child: Column(
         children: movimientos.asMap().entries.map((entrada) {
           final index = entrada.key;
@@ -2169,29 +2110,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   onTap: () => _verDetalle(item),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 13,
-                      vertical: 11,
+                      horizontal: 15,
+                      vertical: 13,
                     ),
                     child: Row(
                       children: [
                         Container(
-                          width: 36,
-                          height: 36,
+                          width: 43,
+                          height: 43,
                           decoration: BoxDecoration(
-                            color: (gasto ? _cyan : _violet).withValues(
-                              alpha: .13,
+                            color: (gasto ? _danger : _emerald).withValues(
+                              alpha: .14,
                             ),
-                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: (gasto ? _danger : _emerald).withValues(
+                                alpha: .19,
+                              ),
+                            ),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(
                             item.origen == 'automatico'
                                 ? Icons.account_balance_outlined
                                 : _iconoCategoria(categoria?.nombre),
-                            color: gasto ? _cyan : _violet,
-                            size: 19,
+                            color: gasto ? _danger : _emerald,
+                            size: 21,
                           ),
                         ),
-                        const SizedBox(width: 10),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2200,8 +2146,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 categoria?.nombre ?? 'Sin categoría',
                                 style: const TextStyle(
                                   color: _text,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 2),
@@ -2215,7 +2161,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: _muted,
-                                  fontSize: 9,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -2226,8 +2173,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           '${gasto ? '-' : '+'}${_fmt(item.monto)}',
                           style: TextStyle(
                             color: gasto ? _danger : _emerald,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ],
@@ -2239,8 +2186,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Divider(
                   height: 1,
                   color: Colors.white.withValues(alpha: .08),
-                  indent: 58,
-                  endIndent: 13,
+                  indent: 69,
+                  endIndent: 15,
                 ),
             ],
           );
@@ -2279,24 +2226,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     EdgeInsetsGeometry padding = const EdgeInsets.all(14),
     Color? color,
     Color? borderColor,
-  }) => Container(
-    padding: padding,
-    decoration: BoxDecoration(
-      color: color ?? _surface.withValues(alpha: .92),
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(
-        color: borderColor ?? Colors.white.withValues(alpha: .10),
+    bool conBlur = false,
+    double radio = 19,
+  }) {
+    final superficie = color ?? _surface.withValues(alpha: .90);
+    final borde = borderColor ?? Colors.white.withValues(alpha: .10);
+    if (conBlur) {
+      return GlassSurface(
+        padding: padding,
+        radius: radio,
+        color: superficie,
+        borderColor: borde,
+        child: child,
+      );
+    }
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: superficie,
+        borderRadius: BorderRadius.circular(radio),
+        border: Border.all(color: borde),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x55000000),
+            blurRadius: 22,
+            offset: Offset(0, 10),
+          ),
+          BoxShadow(
+            color: Color(0x12FFFFFF),
+            blurRadius: 1,
+            offset: Offset(-1, -1),
+          ),
+        ],
       ),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x33000000),
-          blurRadius: 18,
-          offset: Offset(0, 8),
-        ),
-      ],
-    ),
-    child: child,
-  );
+      child: child,
+    );
+  }
 }
 
 class _Opcion {
@@ -2336,16 +2301,6 @@ class _GastoMensual {
   final bool actual;
 }
 
-class _EstadoPresupuesto {
-  const _EstadoPresupuesto({required this.presupuesto, required this.gastado});
-
-  final Presupuesto presupuesto;
-  final double gastado;
-
-  double get uso =>
-      presupuesto.montoLimite == 0 ? 0 : gastado / presupuesto.montoLimite;
-}
-
 class _BalanceTrendPainter extends CustomPainter {
   const _BalanceTrendPainter(this.values);
 
@@ -2353,14 +2308,15 @@ class _BalanceTrendPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.isEmpty) return;
     const top = 8.0;
-    const bottom = 15.0;
+    const bottom = 13.0;
     final height = size.height - top - bottom;
     final minValue = values.reduce(math.min);
     final maxValue = values.reduce(math.max);
     final range = (maxValue - minValue).abs() < 1 ? 1.0 : maxValue - minValue;
     final guide = Paint()
-      ..color = const Color(0x1FFFFFFF)
+      ..color = const Color(0x20DFFFFF)
       ..strokeWidth = 1;
     for (var index = 0; index < 3; index++) {
       canvas.drawLine(
@@ -2371,30 +2327,66 @@ class _BalanceTrendPainter extends CustomPainter {
     }
     final puntos = <Offset>[];
     for (var index = 0; index < values.length; index++) {
-      final x = size.width * index / (values.length - 1);
+      final x = values.length == 1
+          ? size.width / 2
+          : size.width * index / (values.length - 1);
       final y = top + height * (1 - (values[index] - minValue) / range);
       puntos.add(Offset(x, y));
     }
     final linea = Path()..moveTo(puntos.first.dx, puntos.first.dy);
-    for (var index = 1; index < puntos.length; index++) {
-      linea.lineTo(puntos[index].dx, puntos[index].dy);
+    if (puntos.length == 1) {
+      linea.lineTo(puntos.first.dx + .1, puntos.first.dy);
+    } else {
+      for (var index = 1; index < puntos.length - 1; index++) {
+        final actual = puntos[index];
+        final siguiente = puntos[index + 1];
+        final medio = Offset(
+          (actual.dx + siguiente.dx) / 2,
+          (actual.dy + siguiente.dy) / 2,
+        );
+        linea.quadraticBezierTo(actual.dx, actual.dy, medio.dx, medio.dy);
+      }
+      final penultimo = puntos[puntos.length - 2];
+      final ultimo = puntos.last;
+      linea.quadraticBezierTo(penultimo.dx, penultimo.dy, ultimo.dx, ultimo.dy);
     }
     final area = Path.from(linea)
       ..lineTo(puntos.last.dx, top + height)
       ..lineTo(puntos.first.dx, top + height)
       ..close();
-    canvas.drawPath(area, Paint()..color = const Color(0x2631D9D0));
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0x6331F7F0), Color(0x0513B2B8)],
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+        ).createShader(Rect.fromLTWH(0, top, size.width, height)),
+    );
     canvas.drawPath(
       linea,
       Paint()
-        ..color = const Color(0xFF31D9D0)
+        ..color = const Color(0xFF36E9E1)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawCircle(puntos.last, 6, Paint()..color = const Color(0xFF0B1014));
-    canvas.drawCircle(puntos.last, 4, Paint()..color = const Color(0xFF8EFFF4));
+    for (final punto in puntos) {
+      canvas.drawCircle(punto, 7, Paint()..color = const Color(0x2B36E9E1));
+      canvas.drawCircle(punto, 3, Paint()..color = const Color(0xFFE5FFFF));
+    }
+    canvas.drawCircle(
+      puntos.last,
+      10,
+      Paint()..color = const Color(0x2636E9E1),
+    );
+    canvas.drawCircle(puntos.last, 5, Paint()..color = const Color(0xFF36E9E1));
+    canvas.drawCircle(
+      puntos.last,
+      2.5,
+      Paint()..color = const Color(0xFFF3FFFF),
+    );
   }
 
   @override
@@ -2411,29 +2403,43 @@ class _SpendingRingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) / 2 - 9;
-    const stroke = 12.0;
+    final radius = math.min(size.width, size.height) / 2 - 11;
+    const stroke = 15.0;
     canvas.drawCircle(
       center,
       radius,
       Paint()
-        ..color = const Color(0xFF294147)
+        ..color = const Color(0xFF203239)
         ..style = PaintingStyle.stroke
         ..strokeWidth = stroke,
     );
     final total = values.fold<double>(0, (suma, item) => suma + item);
     if (total == 0) return;
+    const separacion = .14;
     var inicio = -math.pi / 2;
+    final rect = Rect.fromCircle(center: center, radius: radius);
     for (var index = 0; index < values.length; index++) {
       final fraccion = values[index] / total;
-      final barrido = math.max(.04, fraccion * math.pi * 2 - .06);
+      final barrido = math.max(.025, fraccion * math.pi * 2 - separacion);
+      final color = colors[index % colors.length];
       canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
-        inicio,
+        rect,
+        inicio + separacion / 2,
         barrido,
         false,
         Paint()
-          ..color = colors[index % colors.length]
+          ..color = const Color(0xFF061015)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke + 5
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawArc(
+        rect,
+        inicio + separacion / 2,
+        barrido,
+        false,
+        Paint()
+          ..color = color
           ..style = PaintingStyle.stroke
           ..strokeWidth = stroke
           ..strokeCap = StrokeCap.round,
@@ -2445,4 +2451,29 @@ class _SpendingRingPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SpendingRingPainter oldDelegate) =>
       oldDelegate.values != values || oldDelegate.colors != colors;
+}
+
+class _DottedLinePainter extends CustomPainter {
+  const _DottedLinePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withValues(alpha: .70)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    for (var x = 0.0; x < size.width; x += 7) {
+      canvas.drawLine(
+        Offset(x, .5),
+        Offset(math.min(x + 3, size.width), .5),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DottedLinePainter oldDelegate) =>
+      oldDelegate.color != color;
 }
