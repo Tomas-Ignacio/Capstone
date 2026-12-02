@@ -105,7 +105,9 @@ class DemoDataBuilder {
 
     for (var index = 0; index < 6; index++) {
       final month = DateTime(reference.year, reference.month - 5 + index);
-      transactions.addAll([
+      final isCurrentMonth =
+          month.year == reference.year && month.month == reference.month;
+      transactions.add(
         DemoTransactionSeed(
           category: 'Sueldo',
           amount: 1050000,
@@ -113,6 +115,32 @@ class DemoDataBuilder {
           description: 'Sueldo mensual',
           type: 'ingreso',
         ),
+      );
+
+      if (isCurrentMonth) {
+        final isDecember = month.month == DateTime.december;
+        transactions.addAll([
+          DemoTransactionSeed(
+            category: 'Comida',
+            amount: 36500,
+            date: _dateKey(month, 2),
+            description: isDecember
+                ? 'Compras iniciales de diciembre'
+                : 'Compras iniciales del mes',
+            type: 'gasto',
+          ),
+          DemoTransactionSeed(
+            category: 'Transporte',
+            amount: 12000,
+            date: _dateKey(month, 2),
+            description: 'Traslado de la primera semana',
+            type: 'gasto',
+          ),
+        ]);
+        continue;
+      }
+
+      transactions.addAll([
         DemoTransactionSeed(
           category: 'Vivienda',
           amount: 360000,

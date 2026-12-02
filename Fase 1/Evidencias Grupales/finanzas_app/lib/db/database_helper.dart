@@ -1,11 +1,16 @@
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 
+import '../models/aporte_ahorro.dart';
 import '../models/categoria.dart';
+import '../models/cuenta_financiera.dart';
+import '../models/institucion_financiera.dart';
 import '../models/meta_ahorro.dart';
+import '../models/notificacion_detectada.dart';
 import '../models/presupuesto.dart';
 import '../models/transaccion.dart';
 import '../services/demo_data_builder.dart';
+import 'finance_database_schema.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._internal();
@@ -25,90 +30,19 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 3,
+      version: FinanceDatabaseSchema.currentVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
   }
 
   Future<void> _onCreate(Database db, int version) async {
-    await db.execute('''
-      CREATE TABLE categoria (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        nombre TEXT NOT NULL,
-        tipo TEXT NOT NULL
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE transaccion (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        categoria_id INTEGER NOT NULL,
-        monto REAL NOT NULL,
-        fecha TEXT NOT NULL,
-        descripcion TEXT,
-        tipo TEXT NOT NULL,
-        origen TEXT NOT NULL DEFAULT 'manual',
-        estado TEXT NOT NULL DEFAULT 'confirmado',
-        institucion TEXT,
-        hora TEXT,
-        FOREIGN KEY (categoria_id) REFERENCES categoria (id)
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE presupuesto (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        categoria_id INTEGER NOT NULL,
-        monto_limite REAL NOT NULL,
-        mes TEXT NOT NULL,
-        FOREIGN KEY (categoria_id) REFERENCES categoria (id)
-      )
-    ''');
-
-    await db.execute('''
-      CREATE TABLE IF NOT EXISTS meta_ahorro (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        nombre TEXT NOT NULL,
-        monto_objetivo REAL NOT NULL,
-        monto_actual REAL NOT NULL DEFAULT 0,
-        fecha_creacion TEXT NOT NULL
-      )
-    ''');
-
-    // Categorías por defecto, para no partir con la app vacía
-    final categoriasIniciales = [
-      {'nombre': 'Comida', 'tipo': 'gasto'},
-      {'nombre': 'Transporte', 'tipo': 'gasto'},
-      {'nombre': 'Ocio', 'tipo': 'gasto'},
-      {'nombre': 'Servicios', 'tipo': 'gasto'},
-      {'nombre': 'Otro', 'tipo': 'gasto'},
-      {'nombre': 'Sueldo', 'tipo': 'ingreso'},
-      {'nombre': 'Otro ingreso', 'tipo': 'ingreso'},
-    ];
-    for (final c in categoriasIniciales) {
-      await db.insert('categoria', c);
-    }
+    await FinanceDatabaseSchema.create(db, version);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    if (oldVersion < 2) {
-      await db.execute('ALTER TABLE transaccion ADD COLUMN institucion TEXT');
-      await db.execute('ALTER TABLE transaccion ADD COLUMN hora TEXT');
-    }
-    if (oldVersion < 3) {
-      await db.execute('''
-        CREATE TABLE IF NOT EXISTS meta_ahorro (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          nombre TEXT NOT NULL,
-          monto_objetivo REAL NOT NULL,
-          monto_actual REAL NOT NULL DEFAULT 0,
-          fecha_creacion TEXT NOT NULL
-        )
-      ''');
-    }
+    await FinanceDatabaseSchema.upgrade(db, oldVersion, newVersion);
   }
-
   // ---------------- Categoria ----------------
 
   Future<int> insertCategoria(Categoria categoria) async {
@@ -149,6 +83,111 @@ class DatabaseHelper {
   Future<int> deleteCategoria(int categoriaId) async {
     final db = await database;
     return db.delete('categoria', where: 'id = ?', whereArgs: [categoriaId]);
+  }
+
+  // ---------------- Instituciones y cuentas ----------------
+
+  Future<List<InstitucionFinanciera>> getInstitucionesFinancieras() async {
+    final db = await database;
+    final maps = await db.query(
+      'institucion_financiera',
+      orderBy: 'nombre COLLATE NOCASE',
+    );
+    return maps.map(InstitucionFinanciera.fromMap).toList();
+  }
+
+  Future<List<CuentaFinanciera>> getCuentasActivas() async {
+    final db = await database;
+    final maps = await db.rawQuery('''
+      SELECT c.*, i.nombre AS institucion_nombre
+      FROM cuenta_financiera c
+      INNER JOIN institucion_financiera i ON i.id = c.institucion_id
+      WHERE c.activa = 1
+      ORDER BY i.nombre COLLATE NOCASE, c.nombre COLLATE NOCASE
+    ''');
+    return maps.map(CuentaFinanciera.fromMap).toList();
+  }
+
+  Future<CuentaFinanciera?> getCuentaFinanciera(int id) async {
+    final db = await database;
+    final maps = await db.rawQuery(
+      '''
+      SELECT c.*, i.nombre AS institucion_nombre
+      FROM cuenta_financiera c
+      INNER JOIN institucion_financiera i ON i.id = c.institucion_id
+      WHERE c.id = ?
+      LIMIT 1
+    ''',
+      [id],
+    );
+    if (maps.isEmpty) return null;
+    return CuentaFinanciera.fromMap(maps.first);
+  }
+
+  Future<int> insertInstitucionFinanciera(
+    InstitucionFinanciera institucion,
+  ) async {
+    final db = await database;
+    final values = institucion.toMap()..remove('id');
+    return db.insert('institucion_financiera', values);
+  }
+
+  Future<int> insertCuentaFinanciera(CuentaFinanciera cuenta) async {
+    final db = await database;
+    final values = cuenta.toMap()..remove('id');
+    return db.insert('cuenta_financiera', values);
+  }
+
+  Future<CuentaFinanciera> crearCuentaConInstitucion({
+    required String nombreInstitucion,
+    required String nombreCuenta,
+    String tipoInstitucion = 'banco',
+    String tipoCuenta = 'cuenta',
+    String? identificador,
+  }) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final institutionRows = await txn.query(
+        'institucion_financiera',
+        columns: ['id', 'nombre'],
+        where: 'nombre = ? COLLATE NOCASE',
+        whereArgs: [nombreInstitucion.trim()],
+        limit: 1,
+      );
+      final institutionId = institutionRows.isEmpty
+          ? await txn.insert('institucion_financiera', {
+              'nombre': nombreInstitucion.trim(),
+              'tipo': tipoInstitucion,
+            })
+          : institutionRows.first['id'] as int;
+
+      final accountRows = await txn.query(
+        'cuenta_financiera',
+        where: 'institucion_id = ? AND nombre = ? COLLATE NOCASE',
+        whereArgs: [institutionId, nombreCuenta.trim()],
+        limit: 1,
+      );
+      final accountId = accountRows.isEmpty
+          ? await txn.insert('cuenta_financiera', {
+              'institucion_id': institutionId,
+              'nombre': nombreCuenta.trim(),
+              'tipo': tipoCuenta,
+              'identificador': identificador?.trim(),
+              'activa': 1,
+            })
+          : accountRows.first['id'] as int;
+
+      return CuentaFinanciera(
+        id: accountId,
+        institucionId: institutionId,
+        nombre: nombreCuenta.trim(),
+        tipo: tipoCuenta,
+        identificador: identificador?.trim(),
+        institucionNombre: institutionRows.isEmpty
+            ? nombreInstitucion.trim()
+            : institutionRows.first['nombre'] as String,
+      );
+    });
   }
 
   // ---------------- Transaccion ----------------
@@ -193,6 +232,18 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [id],
     );
+  }
+
+  Future<List<NotificacionDetectada>> getNotificacionesDetectadas({
+    int? limite,
+  }) async {
+    final db = await database;
+    final maps = await db.query(
+      'notificacion_detectada',
+      orderBy: 'fecha_detectada DESC, id DESC',
+      limit: limite,
+    );
+    return maps.map(NotificacionDetectada.fromMap).toList();
   }
 
   Future<double> getTotalPorTipo(String tipo, {String? mes}) async {
@@ -279,12 +330,26 @@ class DatabaseHelper {
 
   Future<int> insertMetaAhorro(MetaAhorro meta) async {
     final db = await database;
-    return db.insert('meta_ahorro', meta.toMap());
+    return db.transaction((txn) async {
+      final id = await txn.insert('meta_ahorro', meta.toMap());
+      if (meta.montoActual > 0) {
+        await txn.insert('aporte_ahorro', {
+          'meta_ahorro_id': id,
+          'monto': meta.montoActual,
+          'fecha': meta.fechaCreacion,
+          'descripcion': 'Aporte inicial',
+        });
+      }
+      return id;
+    });
   }
 
   Future<int> updateMetaAhorro(MetaAhorro meta) async {
     final db = await database;
-    final valores = meta.toMap()..remove('id');
+    final valores = {
+      'nombre': meta.nombre,
+      'monto_objetivo': meta.montoObjetivo,
+    };
     return db.update(
       'meta_ahorro',
       valores,
@@ -295,15 +360,61 @@ class DatabaseHelper {
 
   Future<int> deleteMetaAhorro(int id) async {
     final db = await database;
-    return db.delete('meta_ahorro', where: 'id = ?', whereArgs: [id]);
+    return db.transaction((txn) async {
+      await txn.delete(
+        'aporte_ahorro',
+        where: 'meta_ahorro_id = ?',
+        whereArgs: [id],
+      );
+      return txn.delete('meta_ahorro', where: 'id = ?', whereArgs: [id]);
+    });
   }
 
-  /// Borra datos monetarios de demostración y conserva las categorías.
+  Future<List<AporteAhorro>> getAportesAhorro(int metaAhorroId) async {
+    final db = await database;
+    final maps = await db.query(
+      'aporte_ahorro',
+      where: 'meta_ahorro_id = ?',
+      whereArgs: [metaAhorroId],
+      orderBy: 'fecha DESC, id DESC',
+    );
+    return maps.map(AporteAhorro.fromMap).toList();
+  }
+
+  Future<int> agregarAporteAhorro(AporteAhorro aporte) async {
+    if (aporte.monto <= 0) {
+      throw ArgumentError.value(
+        aporte.monto,
+        'aporte.monto',
+        'Debe ser mayor que cero',
+      );
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      final aporteId = await txn.insert('aporte_ahorro', aporte.toMap());
+      final totals = await txn.rawQuery(
+        'SELECT COALESCE(SUM(monto), 0) AS total FROM aporte_ahorro WHERE meta_ahorro_id = ?',
+        [aporte.metaAhorroId],
+      );
+      final total = (totals.first['total'] as num?)?.toDouble() ?? 0.0;
+      await txn.update(
+        'meta_ahorro',
+        {'monto_actual': total},
+        where: 'id = ?',
+        whereArgs: [aporte.metaAhorroId],
+      );
+      return aporteId;
+    });
+  }
+
+  /// Borra datos monetarios de demostraciÃ³n y conserva las categorÃ­as.
   Future<void> reiniciarDatosDePrueba() async {
     final db = await database;
     await db.transaction((txn) async {
+      await txn.delete('notificacion_detectada');
       await txn.delete('transaccion');
       await txn.delete('presupuesto');
+      await txn.delete('aporte_ahorro');
       await txn.delete('meta_ahorro');
     });
   }
@@ -314,8 +425,10 @@ class DatabaseHelper {
     final scenario = DemoDataBuilder.build(referenceDate: fechaReferencia);
 
     await db.transaction((txn) async {
+      await txn.delete('notificacion_detectada');
       await txn.delete('transaccion');
       await txn.delete('presupuesto');
+      await txn.delete('aporte_ahorro');
       await txn.delete('meta_ahorro');
 
       final categoryIds = <String, int>{};
@@ -359,12 +472,20 @@ class DatabaseHelper {
       }
 
       for (final savingsGoal in scenario.savingsGoals) {
-        await txn.insert('meta_ahorro', {
+        final goalId = await txn.insert('meta_ahorro', {
           'nombre': savingsGoal.name,
           'monto_objetivo': savingsGoal.targetAmount,
           'monto_actual': savingsGoal.currentAmount,
           'fecha_creacion': savingsGoal.createdAt,
         });
+        if (savingsGoal.currentAmount > 0) {
+          await txn.insert('aporte_ahorro', {
+            'meta_ahorro_id': goalId,
+            'monto': savingsGoal.currentAmount,
+            'fecha': savingsGoal.createdAt,
+            'descripcion': 'Saldo inicial del escenario',
+          });
+        }
       }
     });
   }

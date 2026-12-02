@@ -53,7 +53,7 @@ class TransactionNotificationListenerService : NotificationListenerService() {
             ?: return
 
         val transaction = parseTransaction(message) ?: return
-        if (saveTransaction(transaction)) {
+        if (saveTransaction(transaction, key, message)) {
             markAsProcessed(key)
             sendBroadcast(
                 Intent(MainActivity.ACTION_TRANSACTION_REGISTERED).setPackage(packageName),
@@ -139,21 +139,46 @@ class TransactionNotificationListenerService : NotificationListenerService() {
         }
     }
 
-    private fun saveTransaction(transaction: DetectedTransaction): Boolean {
+    private fun saveTransaction(
+        transaction: DetectedTransaction,
+        notificationKey: String,
+        rawMessage: String,
+    ): Boolean {
         val databaseFile = File(getDatabasePath("finanzas.db").path)
         if (!databaseFile.exists()) return false
 
         var database: SQLiteDatabase? = null
         return try {
-            database = SQLiteDatabase.openDatabase(
+            val writableDatabase = SQLiteDatabase.openDatabase(
                 databaseFile.path,
                 null,
                 SQLiteDatabase.OPEN_READWRITE,
             )
-            val categoryId = findCategoryId(database, transaction.category, transaction.type)
+            database = writableDatabase
+            writableDatabase.beginTransaction()
+            if (isNotificationRecorded(writableDatabase, notificationKey)) return false
+
+            val institutionId = findOrCreateInstitution(
+                writableDatabase,
+                "Banco Demo",
+                "demo",
+            )
+            val accountId = findOrCreateAccount(
+                database = writableDatabase,
+                institutionId = institutionId,
+                name = "Cuenta de demostración",
+                type = "cuenta",
+                identifier = "DEMO",
+            )
+            val categoryId = findCategoryId(
+                writableDatabase,
+                transaction.category,
+                transaction.type,
+            )
                 ?: return false
             val values = ContentValues().apply {
                 put("categoria_id", categoryId)
+                put("cuenta_id", accountId)
                 put("monto", transaction.amount)
                 put("fecha", SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()))
                 put("descripcion", transaction.description)
@@ -163,12 +188,95 @@ class TransactionNotificationListenerService : NotificationListenerService() {
                 put("institucion", "Banco Demo")
                 put("hora", SimpleDateFormat("HH:mm:ss", Locale.US).format(Date()))
             }
-            database.insertOrThrow("transaccion", null, values) != -1L
+            val transactionId = writableDatabase.insertOrThrow(
+                "transaccion",
+                null,
+                values,
+            )
+            val notificationValues = ContentValues().apply {
+                put("clave_notificacion", notificationKey)
+                put("paquete_origen", BANK_DEMO_PACKAGE)
+                put("contenido", rawMessage)
+                put(
+                    "fecha_detectada",
+                    SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()),
+                )
+                put("estado", "procesada")
+                put("transaccion_id", transactionId)
+                put("institucion_id", institutionId)
+            }
+            writableDatabase.insertOrThrow(
+                "notificacion_detectada",
+                null,
+                notificationValues,
+            )
+            writableDatabase.setTransactionSuccessful()
+            true
         } catch (_: Exception) {
             false
         } finally {
+            if (database?.inTransaction() == true) database?.endTransaction()
             database?.close()
         }
+    }
+
+    private fun isNotificationRecorded(
+        database: SQLiteDatabase,
+        notificationKey: String,
+    ): Boolean {
+        database.rawQuery(
+            "SELECT 1 FROM notificacion_detectada WHERE clave_notificacion = ? LIMIT 1",
+            arrayOf(notificationKey),
+        ).use { cursor ->
+            return cursor.moveToFirst()
+        }
+    }
+
+    private fun findOrCreateInstitution(
+        database: SQLiteDatabase,
+        name: String,
+        type: String,
+    ): Long {
+        database.rawQuery(
+            "SELECT id FROM institucion_financiera WHERE nombre = ? LIMIT 1",
+            arrayOf(name),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getLong(0)
+        }
+        return database.insertOrThrow(
+            "institucion_financiera",
+            null,
+            ContentValues().apply {
+                put("nombre", name)
+                put("tipo", type)
+            },
+        )
+    }
+
+    private fun findOrCreateAccount(
+        database: SQLiteDatabase,
+        institutionId: Long,
+        name: String,
+        type: String,
+        identifier: String,
+    ): Long {
+        database.rawQuery(
+            "SELECT id FROM cuenta_financiera WHERE institucion_id = ? AND nombre = ? LIMIT 1",
+            arrayOf(institutionId.toString(), name),
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.getLong(0)
+        }
+        return database.insertOrThrow(
+            "cuenta_financiera",
+            null,
+            ContentValues().apply {
+                put("institucion_id", institutionId)
+                put("nombre", name)
+                put("tipo", type)
+                put("identificador", identifier)
+                put("activa", 1)
+            },
+        )
     }
 
     private fun findCategoryId(

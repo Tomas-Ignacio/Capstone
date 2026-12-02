@@ -1,3 +1,5 @@
+import '../models/transaccion.dart';
+
 enum FinancialInsightKind {
   budgetAlert,
   categoryFocus,
@@ -34,6 +36,45 @@ class MonthlyExpenseComparison {
 }
 
 class FinancialInsights {
+  static Map<String, double> averageCategoryExpenses({
+    required Iterable<Transaccion> transactions,
+    required Map<int, String> categoryNames,
+    required DateTime referenceDate,
+    int monthCount = 6,
+  }) {
+    assert(monthCount > 0);
+    final firstMonth = DateTime(
+      referenceDate.year,
+      referenceDate.month - monthCount + 1,
+    );
+    final firstFollowingMonth = DateTime(
+      referenceDate.year,
+      referenceDate.month + 1,
+    );
+    final totals = <String, double>{};
+
+    for (final transaction in transactions) {
+      if (transaction.tipo != 'gasto') continue;
+      final date = DateTime.tryParse(transaction.fecha);
+      if (date == null ||
+          date.isBefore(firstMonth) ||
+          !date.isBefore(firstFollowingMonth)) {
+        continue;
+      }
+      final categoryName =
+          categoryNames[transaction.categoriaId] ?? 'Sin categoría';
+      totals.update(
+        categoryName,
+        (amount) => amount + transaction.monto,
+        ifAbsent: () => transaction.monto,
+      );
+    }
+
+    return {
+      for (final entry in totals.entries) entry.key: entry.value / monthCount,
+    };
+  }
+
   static MonthlyExpenseComparison compareMonthlyExpenses({
     required double currentMonth,
     required double previousMonth,

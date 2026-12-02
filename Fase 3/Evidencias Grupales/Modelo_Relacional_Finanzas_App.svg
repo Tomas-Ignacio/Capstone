@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img" aria-labelledby="title description">
+  <title id="title">Modelo relacional de Finanzas App</title>
+  <desc id="description">Diagrama entidad relación de las ocho tablas SQLite de Finanzas App y sus relaciones principales.</desc>
+  <defs>
+    <filter id="shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.13"/>
+    </filter>
+    <style>
+      .title { font-family: Arial, 'Segoe UI', sans-serif; fill: #0f172a; font-size: 38px; font-weight: 700; }
+      .subtitle { font-family: Arial, 'Segoe UI', sans-serif; fill: #64748b; font-size: 18px; }
+      .table-title { font-family: Arial, 'Segoe UI', sans-serif; fill: #ffffff; font-size: 19px; font-weight: 700; }
+      .field { font-family: Arial, 'Segoe UI', sans-serif; fill: #1e293b; font-size: 16px; }
+      .field-muted { font-family: Arial, 'Segoe UI', sans-serif; fill: #64748b; font-size: 15px; }
+      .key { font-family: Arial, 'Segoe UI', sans-serif; font-size: 13px; font-weight: 700; }
+      .card { fill: #ffffff; stroke: #cbd5e1; stroke-width: 1.5; filter: url(#shadow); }
+      .connector { fill: none; stroke: #94a3b8; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .relation { font-family: Arial, 'Segoe UI', sans-serif; fill: #475569; font-size: 15px; font-weight: 700; }
+      .footer { font-family: Arial, 'Segoe UI', sans-serif; fill: #64748b; font-size: 15px; }
+    </style>
+  </defs>
+
+  <rect width="1920" height="1080" fill="#f8fafc"/>
+  <rect x="0" y="0" width="1920" height="11" fill="#14b8a6"/>
+  <text x="88" y="84" class="title">Modelo relacional · Finanzas App</text>
+  <text x="88" y="116" class="subtitle">SQLite local · versión 4 · relaciones principales del MVP</text>
+
+  <!-- Connectors behind the tables -->
+  <path class="connector" d="M390 286 H455"/>
+  <text x="403" y="274" class="relation">1</text>
+  <text x="436" y="274" class="relation">N</text>
+
+  <path class="connector" d="M775 345 L850 442"/>
+  <text x="786" y="365" class="relation">1</text>
+  <text x="828" y="424" class="relation">N</text>
+
+  <path class="connector" d="M370 647 L825 577"/>
+  <text x="384" y="630" class="relation">1</text>
+  <text x="800" y="565" class="relation">N</text>
+
+  <path class="connector" d="M260 748 L450 805"/>
+  <text x="273" y="767" class="relation">1</text>
+  <text x="429" y="798" class="relation">N</text>
+
+  <path class="connector" d="M1190 495 L1380 340"/>
+  <text x="1212" y="486" class="relation">1</text>
+  <text x="1354" y="357" class="relation">0..1</text>
+
+  <path class="connector" d="M1430 350 L1430 420 L1575 420 L1575 488"/>
+  <text x="1443" y="406" class="relation">1</text>
+  <text x="1550" y="473" class="relation">N</text>
+
+  <path class="connector" d="M1190 899 H1328"/>
+  <text x="1204" y="887" class="relation">1</text>
+  <text x="1306" y="887" class="relation">N</text>
+
+  <!-- Institución financiera -->
+  <g transform="translate(85 175)">
+    <rect class="card" width="305" height="184" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H289 Q305 0 305 16 V48 H0 Z" fill="#0f766e"/>
+    <text x="20" y="31" class="table-title">institucion_financiera</text>
+    <text x="22" y="80" class="key" fill="#0f766e">PK</text><text x="59" y="80" class="field">id</text>
+    <line x1="20" y1="94" x2="285" y2="94" stroke="#e2e8f0"/>
+    <text x="22" y="120" class="field">nombre</text>
+    <text x="22" y="148" class="field">tipo</text>
+    <text x="22" y="172" class="field-muted">Ej.: Banco Demo, Efectivo</text>
+  </g>
+
+  <!-- Cuenta financiera -->
+  <g transform="translate(455 140)">
+    <rect class="card" width="320" height="225" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H304 Q320 0 320 16 V48 H0 Z" fill="#0f766e"/>
+    <text x="20" y="31" class="table-title">cuenta_financiera</text>
+    <text x="22" y="80" class="key" fill="#0f766e">PK</text><text x="59" y="80" class="field">id</text>
+    <text x="22" y="108" class="key" fill="#7c3aed">FK</text><text x="59" y="108" class="field">institucion_id</text>
+    <line x1="20" y1="122" x2="300" y2="122" stroke="#e2e8f0"/>
+    <text x="22" y="148" class="field">nombre</text>
+    <text x="22" y="176" class="field">tipo</text>
+    <text x="22" y="204" class="field">identificador · activa</text>
+  </g>
+
+  <!-- Notificación detectada -->
+  <g transform="translate(1380 145)">
+    <rect class="card" width="400" height="244" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H384 Q400 0 400 16 V48 H0 Z" fill="#2563eb"/>
+    <text x="20" y="31" class="table-title">notificacion_detectada</text>
+    <text x="22" y="80" class="key" fill="#2563eb">PK</text><text x="59" y="80" class="field">id</text>
+    <text x="22" y="108" class="key" fill="#7c3aed">FK</text><text x="59" y="108" class="field">transaccion_id</text>
+    <text x="22" y="136" class="key" fill="#7c3aed">FK</text><text x="59" y="136" class="field">institucion_id</text>
+    <line x1="20" y1="150" x2="380" y2="150" stroke="#e2e8f0"/>
+    <text x="22" y="176" class="field">clave_notificacion · paquete_origen</text>
+    <text x="22" y="204" class="field">contenido · fecha_detectada</text>
+    <text x="22" y="228" class="field-muted">estado: procesada / pendiente</text>
+  </g>
+
+  <!-- Categoría -->
+  <g transform="translate(90 570)">
+    <rect class="card" width="280" height="178" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H264 Q280 0 280 16 V48 H0 Z" fill="#7c3aed"/>
+    <text x="20" y="31" class="table-title">categoria</text>
+    <text x="22" y="80" class="key" fill="#7c3aed">PK</text><text x="59" y="80" class="field">id</text>
+    <line x1="20" y1="94" x2="260" y2="94" stroke="#e2e8f0"/>
+    <text x="22" y="122" class="field">nombre</text>
+    <text x="22" y="150" class="field">tipo</text>
+    <text x="22" y="170" class="field-muted">gasto / ingreso</text>
+  </g>
+
+  <!-- Presupuesto -->
+  <g transform="translate(450 780)">
+    <rect class="card" width="300" height="186" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H284 Q300 0 300 16 V48 H0 Z" fill="#7c3aed"/>
+    <text x="20" y="31" class="table-title">presupuesto</text>
+    <text x="22" y="80" class="key" fill="#7c3aed">PK</text><text x="59" y="80" class="field">id</text>
+    <text x="22" y="108" class="key" fill="#7c3aed">FK</text><text x="59" y="108" class="field">categoria_id</text>
+    <line x1="20" y1="122" x2="280" y2="122" stroke="#e2e8f0"/>
+    <text x="22" y="150" class="field">monto_limite</text>
+    <text x="22" y="174" class="field">mes</text>
+  </g>
+
+  <!-- Transacción -->
+  <g transform="translate(825 405)">
+    <rect class="card" width="365" height="330" rx="18" stroke="#0f766e" stroke-width="2"/>
+    <path d="M0 18 Q0 0 18 0 H347 Q365 0 365 18 V54 H0 Z" fill="#0f766e"/>
+    <text x="22" y="34" class="table-title">transaccion</text>
+    <text x="22" y="87" class="key" fill="#0f766e">PK</text><text x="59" y="87" class="field">id</text>
+    <text x="22" y="115" class="key" fill="#7c3aed">FK</text><text x="59" y="115" class="field">categoria_id</text>
+    <text x="22" y="143" class="key" fill="#7c3aed">FK</text><text x="59" y="143" class="field">cuenta_id</text>
+    <line x1="20" y1="157" x2="345" y2="157" stroke="#dbeafe"/>
+    <text x="22" y="185" class="field">monto · fecha · hora</text>
+    <text x="22" y="213" class="field">descripcion · tipo</text>
+    <text x="22" y="241" class="field">origen · estado</text>
+    <text x="22" y="269" class="field">institucion</text>
+    <text x="22" y="305" class="field-muted">Movimiento manual o automático</text>
+  </g>
+
+  <!-- Meta ahorro -->
+  <g transform="translate(840 805)">
+    <rect class="card" width="350" height="190" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H334 Q350 0 350 16 V48 H0 Z" fill="#db2777"/>
+    <text x="20" y="31" class="table-title">meta_ahorro</text>
+    <text x="22" y="80" class="key" fill="#db2777">PK</text><text x="59" y="80" class="field">id</text>
+    <line x1="20" y1="94" x2="330" y2="94" stroke="#e2e8f0"/>
+    <text x="22" y="122" class="field">nombre</text>
+    <text x="22" y="150" class="field">monto_objetivo · monto_actual</text>
+    <text x="22" y="176" class="field">fecha_creacion</text>
+  </g>
+
+  <!-- Aporte ahorro -->
+  <g transform="translate(1328 795)">
+    <rect class="card" width="360" height="198" rx="16"/>
+    <path d="M0 16 Q0 0 16 0 H344 Q360 0 360 16 V48 H0 Z" fill="#db2777"/>
+    <text x="20" y="31" class="table-title">aporte_ahorro</text>
+    <text x="22" y="80" class="key" fill="#db2777">PK</text><text x="59" y="80" class="field">id</text>
+    <text x="22" y="108" class="key" fill="#7c3aed">FK</text><text x="59" y="108" class="field">meta_ahorro_id</text>
+    <line x1="20" y1="122" x2="340" y2="122" stroke="#e2e8f0"/>
+    <text x="22" y="150" class="field">monto · fecha</text>
+    <text x="22" y="178" class="field">descripcion</text>
+  </g>
+
+  <line x1="88" y1="1025" x2="1832" y2="1025" stroke="#cbd5e1"/>
+  <rect x="90" y="1040" width="14" height="14" rx="3" fill="#0f766e"/>
+  <text x="112" y="1052" class="footer">PK = clave primaria</text>
+  <rect x="280" y="1040" width="14" height="14" rx="3" fill="#7c3aed"/>
+  <text x="302" y="1052" class="footer">FK = clave foránea</text>
+  <text x="1830" y="1052" class="footer" text-anchor="end">Fuente: esquema SQLite de Finanzas App</text>
+</svg>

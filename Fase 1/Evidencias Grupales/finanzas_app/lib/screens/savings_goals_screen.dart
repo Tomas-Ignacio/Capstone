@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../db/database_helper.dart';
+import '../models/aporte_ahorro.dart';
 import '../models/meta_ahorro.dart';
 import '../ui/finanzas_palette.dart';
 import '../ui/glass_surface.dart';
@@ -93,17 +94,18 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: actual,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+                if (meta == null)
+                  TextField(
+                    controller: actual,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'Ahorro inicial (opcional)',
+                      prefixText: r'$ ',
+                      hintText: '0',
+                    ),
                   ),
-                  decoration: const InputDecoration(
-                    labelText: 'Monto ahorrado hasta hoy',
-                    prefixText: r'$ ',
-                    hintText: '0',
-                  ),
-                ),
                 if (error != null) ...[
                   const SizedBox(height: 9),
                   Text(
@@ -134,7 +136,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                     montoActual == null ||
                     montoActual < 0) {
                   actualizar(
-                    () => error = 'Completa un nombre y montos válidos.',
+                    () => error = 'Completa un nombre y montos vÃ¡lidos.',
                   );
                   return;
                 }
@@ -144,7 +146,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                     id: meta?.id,
                     nombre: nombre.text.trim(),
                     montoObjetivo: montoObjetivo,
-                    montoActual: montoActual,
+                    montoActual: meta?.montoActual ?? montoActual,
                     fechaCreacion: meta?.fechaCreacion ?? _fechaActual(),
                   ),
                 );
@@ -159,8 +161,8 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
         ),
       ),
     );
-    // El cierre de un diálogo termina antes de que su árbol de TextField se
-    // desmonte por completo. Esperar al siguiente frame evita una aserción de
+    // El cierre de un diÃ¡logo termina antes de que su Ã¡rbol de TextField se
+    // desmonte por completo. Esperar al siguiente frame evita una aserciÃ³n de
     // Flutter al liberar los controladores.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       nombre.dispose();
@@ -176,13 +178,109 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
     await _cargar();
   }
 
+  Future<void> _agregarAporte(MetaAhorro meta) async {
+    if (meta.id == null) return;
+    final monto = TextEditingController();
+    final descripcion = TextEditingController();
+    String? error;
+    final resultado = await showDialog<AporteAhorro>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, actualizar) => AlertDialog(
+          title: Text('Agregar aporte a ${meta.nombre}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: monto,
+                  autofocus: true,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'Monto del aporte',
+                    prefixText: r'$ ',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descripcion,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    labelText: 'DescripciÃ³n (opcional)',
+                    hintText: 'Ej: Ahorro semanal',
+                  ),
+                ),
+                if (error != null) ...[
+                  const SizedBox(height: 9),
+                  Text(
+                    error!,
+                    style: const TextStyle(
+                      color: Color(0xFFFF8F87),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final valor = _monto(monto.text);
+                if (valor == null || valor <= 0) {
+                  actualizar(() => error = 'Ingresa un monto vÃ¡lido.');
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  AporteAhorro(
+                    metaAhorroId: meta.id!,
+                    monto: valor,
+                    fecha: _fechaActual(),
+                    descripcion: descripcion.text.trim(),
+                  ),
+                );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: _emerald,
+                foregroundColor: const Color(0xFF061013),
+              ),
+              child: const Text('Guardar aporte'),
+            ),
+          ],
+        ),
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      monto.dispose();
+      descripcion.dispose();
+    });
+    if (resultado == null) return;
+
+    await _db.agregarAporteAhorro(resultado);
+    await _cargar();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Aporte de ${_fmt(resultado.monto)} registrado.'),
+        ),
+      );
+    }
+  }
+
   Future<void> _eliminar(MetaAhorro meta) async {
     if (meta.id == null) return;
     final confirmar = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Eliminar meta?'),
-        content: Text('Eliminarás la meta "${meta.nombre}".'),
+        title: const Text('Â¿Eliminar meta?'),
+        content: Text('EliminarÃ¡s la meta "${meta.nombre}".'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -253,7 +351,7 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
                 children: [
                   const Text(
-                    'Ahorra con un propósito',
+                    'Ahorra con un propÃ³sito',
                     style: TextStyle(
                       color: _text,
                       fontSize: 23,
@@ -359,17 +457,35 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
                         child: _dato(
                           completada ? 'Completada' : 'Te falta',
                           completada
-                              ? '¡Meta lograda!'
+                              ? 'Â¡Meta lograda!'
                               : _fmt(meta.montoFaltante),
                           completedColor(completada),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 5),
-                  Text(
-                    '${(progreso * 100).round()}% de ${_fmt(meta.montoObjetivo)} · Toca para actualizar',
-                    style: const TextStyle(color: _muted, fontSize: 10),
+                  const SizedBox(height: 9),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${(progreso * 100).round()}% de ${_fmt(meta.montoObjetivo)} · Toca para editar',
+                          style: const TextStyle(color: _muted, fontSize: 10),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _agregarAporte(meta),
+                        icon: const Icon(
+                          Icons.add_circle_outline_rounded,
+                          size: 17,
+                        ),
+                        label: const Text('Aporte'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _emerald,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -407,12 +523,12 @@ class _SavingsGoalsScreenState extends State<SavingsGoalsScreen> {
         Icon(Icons.flag_outlined, color: _violet, size: 34),
         SizedBox(height: 10),
         Text(
-          'Todavía no tienes metas',
+          'TodavÃ­a no tienes metas',
           style: TextStyle(color: _text, fontWeight: FontWeight.w800),
         ),
         SizedBox(height: 4),
         Text(
-          'Crea una para visualizar tu avance y cuánto te falta.',
+          'Crea una para visualizar tu avance y cuÃ¡nto te falta.',
           textAlign: TextAlign.center,
           style: TextStyle(color: _muted, fontSize: 12),
         ),

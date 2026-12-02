@@ -7,6 +7,7 @@ class Transaccion {
   final String tipo; // 'ingreso' o 'gasto'
   final String origen; // 'manual' o 'automatico'
   final String estado; // 'confirmado' o 'pendiente'
+  final int? cuentaId;
   final String? institucion;
   final String? hora; // formato opcional 'HH:mm:ss'
 
@@ -19,6 +20,7 @@ class Transaccion {
     required this.tipo,
     this.origen = 'manual',
     this.estado = 'confirmado',
+    this.cuentaId,
     this.institucion,
     this.hora,
   });
@@ -33,6 +35,7 @@ class Transaccion {
       'tipo': tipo,
       'origen': origen,
       'estado': estado,
+      'cuenta_id': cuentaId,
       'institucion': institucion,
       'hora': hora,
     };
@@ -48,6 +51,7 @@ class Transaccion {
       tipo: map['tipo'] as String,
       origen: map['origen'] as String? ?? 'manual',
       estado: map['estado'] as String? ?? 'confirmado',
+      cuentaId: map['cuenta_id'] as int?,
       institucion: map['institucion'] as String?,
       hora: map['hora'] as String?,
     );
@@ -62,6 +66,7 @@ class Transaccion {
     String? tipo,
     String? origen,
     String? estado,
+    int? cuentaId,
     String? institucion,
     String? hora,
   }) {
@@ -74,6 +79,7 @@ class Transaccion {
       tipo: tipo ?? this.tipo,
       origen: origen ?? this.origen,
       estado: estado ?? this.estado,
+      cuentaId: cuentaId ?? this.cuentaId,
       institucion: institucion ?? this.institucion,
       hora: hora ?? this.hora,
     );
@@ -81,5 +87,5 @@ class Transaccion {
 
   @override
   String toString() =>
-      'Transaccion(id: $id, categoriaId: $categoriaId, monto: $monto, fecha: $fecha, tipo: $tipo, origen: $origen, estado: $estado, institucion: $institucion, hora: $hora)';
+      'Transaccion(id: $id, categoriaId: $categoriaId, cuentaId: $cuentaId, monto: $monto, fecha: $fecha, tipo: $tipo, origen: $origen, estado: $estado, institucion: $institucion, hora: $hora)';
 }

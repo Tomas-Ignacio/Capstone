@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:finanzas_app/models/transaccion.dart';
 import 'package:finanzas_app/services/financial_insights.dart';
 
 void main() {
@@ -36,4 +37,50 @@ void main() {
     expect(comparison.isSaving, isTrue);
     expect(comparison.difference, 45000);
   });
+
+  test(
+    'averages each expense category across the last six calendar months',
+    () {
+      final averages = FinancialInsights.averageCategoryExpenses(
+        transactions: [
+          Transaccion(
+            categoriaId: 1,
+            monto: 120000,
+            fecha: '2026-07-05',
+            tipo: 'gasto',
+          ),
+          Transaccion(
+            categoriaId: 1,
+            monto: 180000,
+            fecha: '2026-12-02',
+            tipo: 'gasto',
+          ),
+          Transaccion(
+            categoriaId: 2,
+            monto: 360000,
+            fecha: '2026-09-03',
+            tipo: 'gasto',
+          ),
+          Transaccion(
+            categoriaId: 1,
+            monto: 500000,
+            fecha: '2026-06-30',
+            tipo: 'gasto',
+          ),
+          Transaccion(
+            categoriaId: 2,
+            monto: 1000000,
+            fecha: '2026-12-01',
+            tipo: 'ingreso',
+          ),
+        ],
+        categoryNames: const {1: 'Comida', 2: 'Vivienda'},
+        referenceDate: DateTime(2026, 12, 2),
+      );
+
+      expect(averages['Comida'], 50000);
+      expect(averages['Vivienda'], 60000);
+      expect(averages, isNot(contains('Sin categoría')));
+    },
+  );
 }

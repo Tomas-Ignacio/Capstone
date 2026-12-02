@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../db/database_helper.dart';
 import '../models/categoria.dart';
+import '../models/cuenta_financiera.dart';
 import '../models/transaccion.dart';
 import '../ui/finanzas_palette.dart';
 import '../ui/glass_surface.dart';
@@ -25,6 +26,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   final _db = DatabaseHelper.instance;
   late Transaccion _transaccion;
   Categoria? _categoria;
+  CuentaFinanciera? _cuenta;
   List<Categoria> _categorias = [];
   bool _cargandoCategorias = true;
 
@@ -45,6 +47,9 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
   Future<void> _cargarCategorias() async {
     final categorias = await _db.getCategorias(tipo: _transaccion.tipo);
+    final cuenta = _transaccion.cuentaId == null
+        ? null
+        : await _db.getCuentaFinanciera(_transaccion.cuentaId!);
     if (!mounted) return;
     Categoria? categoriaSeleccionada = widget.categoriaInicial;
     for (final categoria in categorias) {
@@ -56,6 +61,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
     setState(() {
       _categorias = categorias;
       _categoria = categoriaSeleccionada;
+      _cuenta = cuenta;
       _cargandoCategorias = false;
     });
   }
@@ -252,6 +258,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               icono: Icons.notes_outlined,
               titulo: 'Descripción',
               valor: _transaccion.descripcion,
+            ),
+          if (_cuenta != null)
+            _fila(
+              icono: Icons.account_balance_wallet_outlined,
+              titulo: 'Cuenta',
+              valor: _cuenta!.institucionNombre == null
+                  ? _cuenta!.nombre
+                  : '${_cuenta!.institucionNombre} · ${_cuenta!.nombre}',
             ),
           const SizedBox(height: 20),
           _seccion('Registro'),

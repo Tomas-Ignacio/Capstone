@@ -90,4 +90,33 @@ void main() {
 
     expect(bonus.monthKey, '2026-09');
   });
+
+  test('keeps December realistic with salary paid and low spending', () {
+    final decemberScenario = DemoDataBuilder.build(
+      referenceDate: DateTime(2026, 12, 2),
+    );
+    final decemberTransactions = decemberScenario.transactions
+        .where((transaction) => transaction.monthKey == '2026-12')
+        .toList();
+    final decemberExpenses = decemberTransactions
+        .where((transaction) => transaction.type == 'gasto')
+        .toList();
+    final totalExpenses = decemberExpenses.fold<double>(
+      0,
+      (total, transaction) => total + transaction.amount,
+    );
+
+    expect(
+      decemberTransactions
+          .singleWhere((transaction) => transaction.category == 'Sueldo')
+          .amount,
+      1050000,
+    );
+    expect(totalExpenses, greaterThan(0));
+    expect(totalExpenses, lessThan(100000));
+    expect(
+      decemberExpenses.map((transaction) => transaction.description),
+      contains('Compras iniciales de diciembre'),
+    );
+  });
 }
